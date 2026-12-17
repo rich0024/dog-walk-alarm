@@ -1,0 +1,464 @@
+import 'dart:async';
+
+import 'package:flame/game.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../game/course.dart';
+import '../game/walk_game.dart';
+import '../services/alarm_scope.dart';
+import '../theme.dart';
+import '../widgets/pill_button.dart';
+import 'format.dart';
+
+/// The landscape walk. Finishing it turns the alarm off (unless [practice]).
+class WalkScreen extends StatefulWidget {
+  const WalkScreen({super.key, this.practice = false, this.game});
+
+  final bool practice;
+
+  /// Injected in tests.
+  final WalkGame? game;
+
+  @override
+  State<WalkScreen> createState() => _WalkScreenState();
+}
+
+class _WalkScreenState extends State<WalkScreen> {
+  late final WalkGame _game = widget.game ?? WalkGame(music: widget.practice);
+  WalkStatus _status = WalkStatus.playing;
+  bool _showPanel = false;
+  Timer? _panelTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    SystemChrome.setPreferredOrientations([
+      DeviceOrientation.landscapeLeft,
+      DeviceOrientation.landscapeRight,
+    ]);
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    _game.status.addListener(_onStatus);
+  }
+
+  @override
+  void dispose() {
+    _panelTimer?.cancel();
+    _game.status.removeListener(_onStatus);
+    SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    super.dispose();
+  }
+
+  void _onStatus() {
+    final s = _game.status.value;
+    setState(() {
+      _status = s;
+      _showPanel = false;
+    });
+    _panelTimer?.cancel();
+    if (s == WalkStatus.playing) return;
+    if (s == WalkStatus.won && !widget.practice) {
+      AlarmScope.read(context).completeWalk();
+    }
+    _panelTimer = Timer(
+      Duration(milliseconds: s == WalkStatus.won ? 1100 : 1300),
+      () => setState(() => _showPanel = true),
+    );
+  }
+
+  void _done() => Navigator.of(context).popUntil((r) => r.isFirst);
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: widget.practice || _status == WalkStatus.won,
+      child: Scaffold(
+        backgroundColor: Palette.navy,
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            GameWidget(game: _game, autofocus: true),
+            if (_status == WalkStatus.playing) ...[
+              _TopBar(game: _game, practice: widget.practice),
+              _Controls(game: _game),
+            ],
+            if (_showPanel && _status == WalkStatus.failed)
+              _FailPanel(
+                meters: _game.progress.value,
+                practice: widget.practice,
+                onRetry: _game.restart,
+              ),
+            if (_showPanel && _status == WalkStatus.won)
+              _WinPanel(practice: widget.practice, onDone: _done),
+            if (widget.practice && _status != WalkStatus.won)
+              SafeArea(
+                child: Align(
+                  alignment: Alignment.topRight,
+                  child: IconButton(
+                    tooltip: 'Close',
+                    onPressed: _done,
+                    icon: const Icon(Icons.close, color: Palette.cream),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TopBar extends StatelessWidget {
+  const _TopBar({required this.game, required this.practice});
+
+  final WalkGame game;
+  final bool practice;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 120,
+              child: Row(children: [
+                Image.asset('assets/images/ui/icons/icon_bell.png',
+                    width: 22, color: Palette.cream),
+                const SizedBox(width: 8),
+                StreamBuilder<void>(
+                  stream: Stream.periodic(const Duration(seconds: 10)),
+                  builder: (_, _) => Text(
+                      practice ? 'Practice' : clock(DateTime.now()),
+                      style: nunito(17, 800)),
+                ),
+              ]),
+            ),
+            Expanded(
+              child: Center(
+                child: FractionallySizedBox(
+                  widthFactor: 0.62,
+                  child: ValueListenableBuilder<double>(
+                    valueListenable: game.progress,
+                    builder: (_, m, _) => _DistanceBar(meters: m),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 120),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DistanceBar extends StatelessWidget {
+  const _DistanceBar({required this.meters});
+
+  final double meters;
+
+  @override
+  Widget build(BuildContext context) {
+    final f = (meters / Course.meters).clamp(0.0, 1.0);
+    return Column(
+      children: [
+        Text('${meters.toStringAsFixed(1)} m / ${Course.meters.toInt()} m',
+            style: nunito(14, 800)),
+        const SizedBox(height: 4),
+        LayoutBuilder(builder: (_, box) {
+          final w = box.maxWidth;
+          return SizedBox(
+            height: 26,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned(
+                  left: 0, right: 0, top: 7, height: 12,
+                  child: Image.asset(
+                      'assets/images/ui/components/distance_track.png',
+                      fit: BoxFit.fill),
+                ),
+                Positioned(
+                  left: 0, top: 7, height: 12, width: w * f,
+                  child: ClipRect(
+                    child: OverflowBox(
+                      alignment: Alignment.centerLeft,
+                      maxWidth: w,
+                      minWidth: w,
+                      child: Image.asset(
+                          'assets/images/ui/components/distance_fill.png',
+                          fit: BoxFit.fill,
+                          width: w,
+                          height: 12),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: w * f - 13, top: 0, width: 26, height: 26,
+                  child: Image.asset('assets/images/ui/icons/icon_paw.png',
+                      color: Palette.orange),
+                ),
+                Positioned(
+                  right: -30, top: 0, width: 24, height: 24,
+                  child: Image.asset('assets/images/ui/icons/icon_check.png',
+                      color: Palette.orange),
+                ),
+              ],
+            ),
+          );
+        }),
+      ],
+    );
+  }
+}
+
+/// Left/right on the left thumb, jump on the right thumb. Hold jump and
+/// drag back to charge a big jump; let go to leap.
+class _Controls extends StatelessWidget {
+  const _Controls({required this.game});
+
+  final WalkGame game;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(28, 0, 28, 18),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            _HoldButton(
+              image: 'btn_left',
+              size: 84,
+              label: 'Walk left',
+              onChanged: (v) => game.leftHeld = v,
+            ),
+            const SizedBox(width: 22),
+            _HoldButton(
+              image: 'btn_right',
+              size: 84,
+              label: 'Walk right',
+              onChanged: (v) => game.rightHeld = v,
+            ),
+            const Spacer(),
+            _JumpButton(game: game),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HoldButton extends StatefulWidget {
+  const _HoldButton({
+    required this.image,
+    required this.size,
+    required this.label,
+    required this.onChanged,
+  });
+
+  final String image;
+  final double size;
+  final String label;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  State<_HoldButton> createState() => _HoldButtonState();
+}
+
+class _HoldButtonState extends State<_HoldButton> {
+  bool _down = false;
+
+  void _set(bool v) {
+    if (_down == v) return;
+    setState(() => _down = v);
+    widget.onChanged(v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: widget.label,
+      child: Listener(
+        onPointerDown: (_) => _set(true),
+        onPointerUp: (_) => _set(false),
+        onPointerCancel: (_) => _set(false),
+        child: Image.asset(
+          'assets/images/ui/components/${widget.image}_${_down ? 'pressed' : 'idle'}.png',
+          width: widget.size,
+          height: widget.size,
+        ),
+      ),
+    );
+  }
+}
+
+class _JumpButton extends StatefulWidget {
+  const _JumpButton({required this.game});
+
+  final WalkGame game;
+
+  @override
+  State<_JumpButton> createState() => _JumpButtonState();
+}
+
+class _JumpButtonState extends State<_JumpButton> {
+  Offset? _start;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = widget.game;
+    return Semantics(
+      button: true,
+      label: 'Jump. Hold and pull back for a big jump.',
+      child: Listener(
+        onPointerDown: (e) {
+          setState(() => _start = e.position);
+          g.jumpDown();
+        },
+        onPointerMove: (e) {
+          final s = _start;
+          if (s == null) return;
+          // "Back" is away from where the dog is facing, plus downwards.
+          final d = e.position - s;
+          final back = -d.dx * g.dog.facing;
+          g.jumpPull(back > 0 ? (Offset(back, d.dy.clamp(0, 999))).distance : d.dy.clamp(0, 999).toDouble());
+        },
+        onPointerUp: (_) {
+          setState(() => _start = null);
+          g.jumpUp();
+        },
+        onPointerCancel: (_) {
+          setState(() => _start = null);
+          g.jumpCancel();
+        },
+        child: SizedBox(
+          width: 124,
+          height: 124,
+          child: ValueListenableBuilder<double?>(
+            valueListenable: g.charge,
+            builder: (_, c, _) => Stack(
+              alignment: Alignment.center,
+              children: [
+                if (c != null) ...[
+                  Image.asset(
+                      'assets/images/ui/components/power_ring_track.png',
+                      width: 124),
+                  Image.asset(
+                      'assets/images/ui/components/power_ring_0${(c * 8).round().clamp(0, 8)}.png',
+                      width: 124),
+                ],
+                Image.asset(
+                  'assets/images/ui/components/btn_jump_${_start != null ? 'pressed' : 'idle'}.png',
+                  width: 100,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Panel extends StatelessWidget {
+  const _Panel({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: const Alignment(0.35, -0.2),
+      child: Container(
+        width: 380,
+        padding: const EdgeInsets.fromLTRB(28, 24, 28, 24),
+        decoration: BoxDecoration(
+          color: Palette.card,
+          borderRadius: BorderRadius.circular(26),
+          border: Border.all(color: const Color(0x33F1E8D8)),
+        ),
+        child: child,
+      ),
+    );
+  }
+}
+
+class _FailPanel extends StatelessWidget {
+  const _FailPanel(
+      {required this.meters, required this.practice, required this.onRetry});
+
+  final double meters;
+  final bool practice;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return _Panel(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('Wet paws!', style: nunito(34, 800)),
+          const SizedBox(height: 8),
+          Text('You made it ${meters.toStringAsFixed(1)} m of 10 m',
+              style: nunito(17, 700)),
+          if (!practice) ...[
+            const SizedBox(height: 4),
+            Text('The alarm is still ringing.',
+                style: nunito(15, 600, color: Palette.muted)),
+          ],
+          const SizedBox(height: 18),
+          SizedBox(
+            width: 210,
+            child: PillButton(
+                label: 'Try again', icon: 'icon_paw', height: 54,
+                onPressed: onRetry),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+const _shadow = [Shadow(color: Color(0xAA24232A), blurRadius: 14)];
+
+class _WinPanel extends StatelessWidget {
+  const _WinPanel({required this.practice, required this.onDone});
+
+  final bool practice;
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: const Alignment(0, -0.55),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Image.asset('assets/images/ui/icons/icon_sun.png',
+              width: 58, color: Palette.orange),
+          const SizedBox(height: 6),
+          Text(practice ? 'Nice walk!' : 'Good morning!',
+              style: nunito(52, 800).copyWith(shadows: _shadow)),
+          Text(
+              practice
+                  ? '10 m walked  ·  practice'
+                  : '10 m walked  ·  alarm off',
+              style: nunito(19, 700).copyWith(shadows: _shadow)),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: 170,
+            child: PillButton(
+                label: 'Done', icon: 'icon_check', height: 50,
+                onPressed: onDone),
+          ),
+        ],
+      ),
+    );
+  }
+}
