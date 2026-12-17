@@ -106,4 +106,16 @@ void main() {
     expect(again.session!.snoozesUsed, 1);
     expect(again.alarms.single.sound, AlarmSound.gentle);
   });
+
+  test('a clock check during the walk-off does not restart the ring', () async {
+    await c.addAlarm(hour: 6, minute: 30);
+    now = DateTime(2026, 12, 17, 6, 31);
+    await c.refresh();
+    expect(c.phase, RingPhase.ringing);
+    // The app re-checks the clock every few seconds, so one can land while
+    // the walk is being completed.
+    await Future.wait([c.completeWalk(), c.refresh(), c.refresh()]);
+    expect(c.phase, RingPhase.idle);
+    expect(c.session, isNull);
+  });
 }

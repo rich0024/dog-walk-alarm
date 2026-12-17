@@ -16,11 +16,8 @@ typedef Clock = DateTime Function();
 /// platform callbacks, so the app shows the right screen however it was
 /// opened (full-screen intent, notification, AlarmKit, or the app icon).
 class AlarmController extends ChangeNotifier {
-  AlarmController({
-    required this.store,
-    required this.platform,
-    Clock? clock,
-  }) : _now = clock ?? DateTime.now;
+  AlarmController({required this.store, required this.platform, Clock? clock})
+    : _now = clock ?? DateTime.now;
 
   /// A ring that nobody walked off within this window is dropped and the
   /// alarm moves on to its next time.
@@ -33,7 +30,17 @@ class AlarmController extends ChangeNotifier {
   List<AlarmConfig> _alarms = [];
   RingSession? _session;
   StreamSubscription<void>? _platformSub;
-  bool _busy = false;
+
+  /// Every change runs after the one before it finishes. The clock check
+  /// runs every few seconds, and must not see a half-finished walk-off
+  /// (session cleared, alarm not yet moved on) and start the ring again.
+  Future<void> _queue = Future.value();
+
+  Future<T> _serial<T>(Future<T> Function() action) {
+    final result = _queue.then((_) => action());
+    _queue = result.then((_) {}, onError: (_) {});
+    return result;
+  }
 
   List<AlarmConfig> get alarms => List.unmodifiable(_alarms);
   RingSession? get session => _session;
@@ -81,51 +88,44 @@ class AlarmController extends ChangeNotifier {
 
   /// Re-check the clock: start a ring that is due, drop stale ones, and
   /// re-arm alarms whose time slipped past (phone off, etc.).
-  Future<void> refresh() async {
-    if (_busy) return;
-    _busy = true;
-    try {
-      final now = _now();
-      var changed = false;
+  Future<void> refresh() => _serial(() async {
+    final now = _now();
+    var changed = false;
 
-      final s = _session;
-      if (s != null &&
-          (now.difference(s.firstRangAt) > staleAfter ||
-              _byId(s.alarmId) == null)) {
-        await _finishSession(s.alarmId);
+    final s = _session;
+    if (s != null &&
+        (now.difference(s.firstRangAt) > staleAfter ||
+            _byId(s.alarmId) == null)) {
+      await _finishSession(s.alarmId);
+      changed = true;
+    }
+
+    for (final a in [..._alarms]) {
+      final t = a.armedFor;
+      if (!a.enabled) continue;
+      if (t == null) {
+        await _arm(a, a.nextOccurrence(now));
         changed = true;
-      }
-
-      for (final a in [..._alarms]) {
-        final t = a.armedFor;
-        if (!a.enabled) continue;
-        if (t == null) {
-          await _arm(a, a.nextOccurrence(now));
+      } else if (!t.isAfter(now)) {
+        if (_session == null && now.difference(t) <= staleAfter) {
+          _session = RingSession(alarmId: a.id, firstRangAt: t, ringAt: t);
+          await store.saveSession(_session);
           changed = true;
-        } else if (!t.isAfter(now)) {
-          if (_session == null && now.difference(t) <= staleAfter) {
-            _session = RingSession(alarmId: a.id, firstRangAt: t, ringAt: t);
-            await store.saveSession(_session);
-            changed = true;
-          } else if (_session?.alarmId != a.id) {
-            await _advance(a, now);
-            changed = true;
-          }
+        } else if (_session?.alarmId != a.id) {
+          await _advance(a, now);
+          changed = true;
         }
       }
-      if (changed) {
-        await store.saveAlarms(_alarms);
-        notifyListeners();
-      }
-    } finally {
-      _busy = false;
     }
-  }
+    if (changed) {
+      await store.saveAlarms(_alarms);
+      notifyListeners();
+    }
+  });
 
   Future<bool> requestPermissions() => platform.requestPermissions();
 
-  int _nextId() =>
-      _alarms.fold<int>(0, (m, a) => a.id > m ? a.id : m) + 1;
+  int _nextId() => _alarms.fold<int>(0, (m, a) => a.id > m ? a.id : m) + 1;
 
   Future<AlarmConfig> addAlarm({
     required int hour,
@@ -133,7 +133,7 @@ class AlarmController extends ChangeNotifier {
     Set<int> weekdays = const {},
     int snoozeMinutes = 8,
     AlarmSound sound = AlarmSound.gentle,
-  }) async {
+  }) => _serial(() async {
     final alarm = AlarmConfig(
       id: _nextId(),
       hour: hour,
@@ -146,9 +146,9 @@ class AlarmController extends ChangeNotifier {
     await _arm(alarm, alarm.nextOccurrence(_now()));
     await _saveAndNotify();
     return _byId(alarm.id)!;
-  }
+  });
 
-  Future<void> updateAlarm(AlarmConfig alarm) async {
+  Future<void> updateAlarm(AlarmConfig alarm) => _serial(() async {
     final ringingThis = _session?.alarmId == alarm.id;
     _replace(alarm);
     _alarms.sort(_byTime);
@@ -160,25 +160,25 @@ class AlarmController extends ChangeNotifier {
       }
     }
     await _saveAndNotify();
-  }
+  });
 
   Future<void> setEnabled(AlarmConfig alarm, bool enabled) =>
       updateAlarm(alarm.copyWith(enabled: enabled));
 
   /// Deleting is blocked while the alarm is ringing: walking is the only way
   /// to turn it off.
-  Future<bool> deleteAlarm(AlarmConfig alarm) async {
+  Future<bool> deleteAlarm(AlarmConfig alarm) => _serial(() async {
     if (_session?.alarmId == alarm.id) return false;
     await platform.disarm(alarm.id);
     _alarms = _alarms.where((a) => a.id != alarm.id).toList();
     await _saveAndNotify();
     return true;
-  }
+  });
 
   bool get canSnooze =>
       phase == RingPhase.ringing && (_session?.snoozesLeft ?? 0) > 0;
 
-  Future<void> snooze() async {
+  Future<void> snooze() => _serial(() async {
     final s = _session;
     final alarm = ringingAlarm;
     if (s == null || alarm == null || !canSnooze) return;
@@ -189,24 +189,24 @@ class AlarmController extends ChangeNotifier {
     _replace(alarm.copyWith(armedFor: () => at));
     await store.saveSession(_session);
     await _saveAndNotify();
-  }
+  });
 
   /// "I'm up" while snoozed: ring now and go straight to the walk.
-  Future<void> wakeUpEarly() async {
+  Future<void> wakeUpEarly() => _serial(() async {
     final s = _session;
     if (s == null || phase != RingPhase.snoozed) return;
     _session = s.copyWith(ringAt: _now());
     await store.saveSession(_session);
     notifyListeners();
-  }
+  });
 
   /// The dog reached the finish: stop the alarm and set up its next ring.
-  Future<void> completeWalk() async {
+  Future<void> completeWalk() => _serial(() async {
     final s = _session;
     if (s == null) return;
     await _finishSession(s.alarmId);
     await _saveAndNotify();
-  }
+  });
 
   Future<void> handOverToApp() async {
     final s = _session;
@@ -216,11 +216,11 @@ class AlarmController extends ChangeNotifier {
   }
 
   Future<void> _finishSession(int alarmId) async {
-    _session = null;
-    await store.saveSession(null);
     await platform.disarm(alarmId);
     final alarm = _byId(alarmId);
     if (alarm != null) await _advance(alarm, _now());
+    _session = null;
+    await store.saveSession(null);
   }
 
   /// Move [alarm] past a ring: next repeat day, or off if it was one-time.
@@ -244,9 +244,7 @@ class AlarmController extends ChangeNotifier {
   }
 
   void _replace(AlarmConfig alarm) {
-    _alarms = [
-      for (final a in _alarms) a.id == alarm.id ? alarm : a,
-    ];
+    _alarms = [for (final a in _alarms) a.id == alarm.id ? alarm : a];
   }
 
   Future<void> _saveAndNotify() async {
