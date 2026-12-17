@@ -40,13 +40,12 @@ abstract final class Course {
   static const double dogScale = 240 / 256;
 
   /// Puddles along the path: (metre mark of the centre, size).
+  /// Three puddles, one of each size, spaced out so a sleepy player has
+  /// time to see each one coming.
   static const puddles = <(double, PuddleSize)>[
-    (1.6, PuddleSize.small),
-    (3.0, PuddleSize.medium),
-    (4.4, PuddleSize.small),
-    (6.0, PuddleSize.large),
-    (7.8, PuddleSize.medium),
-    (9.1, PuddleSize.small),
+    (2.5, PuddleSize.small),
+    (5.0, PuddleSize.medium),
+    (7.5, PuddleSize.large),
   ];
 }
 

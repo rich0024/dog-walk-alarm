@@ -123,11 +123,14 @@ class Dog extends PositionComponent {
 
   @override
   void render(Canvas canvas) {
-    final info = _infos[_current]!;
+    // Idle shows the walk sheet's standing frame, so size it by that sheet;
+    // the jump and shake sheets have larger frames.
+    final info = _infos[state == DogState.idle ? 'walk' : _current]!;
     final s = Course.dogScale;
     final w = info.frameW * s, h = info.frameH * s;
     // The turn frames already go from one side to the other.
-    final flip = facing < 0 && _current != 'turn' && _current != 'turn_back';
+    final turning = state == DogState.turn;
+    final flip = facing < 0 && !turning;
     canvas.save();
     if (flip) canvas.scale(-1, 1);
     _frame.sprite.render(
