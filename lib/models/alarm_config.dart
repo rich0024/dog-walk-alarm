@@ -1,3 +1,5 @@
+import '../audio_ext.dart';
+
 /// The alarm tones bundled with the app.
 enum AlarmSound {
   gentle('Gentle', 'alarm_gentle_loop'),
@@ -16,7 +18,7 @@ enum AlarmSound {
   String get iosAsset => 'assets/audio/alarms/$fileStem.caf';
 
   /// Path relative to `assets/audio/`, for in-app playback.
-  String get inAppFile => 'alarms/$fileStem.m4a';
+  String get inAppFile => 'alarms/$fileStem.$audioExt';
 
   static AlarmSound byName(String? name) =>
       values.firstWhere((s) => s.name == name, orElse: () => gentle);

@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show KeyEventResult;
 import 'package:flame/events.dart';
 
+import '../audio_ext.dart';
 import 'anim_atlas.dart';
 import 'course.dart';
 import 'dog.dart';
@@ -78,11 +79,11 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
 
     if (sound) {
       await FlameAudio.audioCache.loadAll([
-        for (final s in _sfx) 'sfx/$s.m4a',
+        for (final s in _sfx) 'sfx/$s.$audioExt',
       ]);
-      _steps = await FlameAudio.loop('sfx/sfx_paw_steps.m4a', volume: 0);
+      _steps = await FlameAudio.loop('sfx/sfx_paw_steps.$audioExt', volume: 0);
       if (music) {
-        FlameAudio.bgm.play('music/music_game_loop.m4a', volume: 0.35);
+        FlameAudio.bgm.play('music/music_game_loop.$audioExt', volume: 0.35);
       }
     }
   }
@@ -94,7 +95,7 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
   ];
 
   void _play(String name, {double volume = 0.8}) {
-    if (sound) FlameAudio.play('sfx/$name.m4a', volume: volume);
+    if (sound) FlameAudio.play('sfx/$name.$audioExt', volume: volume);
   }
 
   @override

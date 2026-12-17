@@ -69,6 +69,10 @@ flutter test           # alarm logic and course tuning
 flutter run -d chrome  # quick look at the screens and the walk (no real alarms)
 ```
 
+`tool/build_web_preview.sh` builds a shareable browser preview into
+`build/web_preview`: the app inside a phone frame with a "Turn phone sideways"
+button (alarms only ring while the page is open).
+
 In the browser preview, use the arrow keys to walk and Space to jump (hold
 Space to charge a big jump).
 
