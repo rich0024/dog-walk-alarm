@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base href="./">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dog Walk Alarm</title>
+  <meta name="claude:search" content="A playable browser preview of the Dog Walk Alarm app, an alarm clock you turn off by walking a white bichon 10 metres past puddles. Set alarms, let one ring, snooze, and play the side-scrolling walk with arrow keys and Space, in a painted dusk mountain scene shown inside a phone frame you can turn sideways.">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <style>
+    *{box-sizing:border-box}
+    html,body{margin:0;height:100%;background:#17161b;color:#F1E8D8;font:600 15px/1.4 system-ui,sans-serif;overflow:hidden}
+    body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:12px}
+    #phone{position:relative;border-radius:28px;overflow:hidden;background:#24232A;
+      box-shadow:0 0 0 10px #0c0b0e,0 20px 60px #000a;
+      --h:min(780px,calc(100vh - 110px));width:calc(var(--h)*0.4615);height:var(--h)}
+    body.side #phone{--w:min(844px,calc(100vw - 48px),calc((100vh - 110px)*2.164));width:var(--w);height:calc(var(--w)*0.4621)}
+    #boot{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px}
+    #bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center}
+    button{font:inherit;color:#F1E8D8;background:#D9824F;border:0;border-radius:99px;padding:10px 18px;min-height:44px;cursor:pointer}
+    button:focus-visible{outline:3px solid #F1E8D8;outline-offset:2px}
+    small{opacity:.75}
+  </style>
+</head>
+<body>
+  <div id="phone"><div id="boot">Waking up the dog…</div></div>
+  <div id="bar">
+    <button id="turn" type="button">Turn phone sideways</button>
+    <small>Walk: arrow keys or the on-screen buttons. Jump: Space or the paw (hold to charge a big jump).</small>
+  </div>
+  <script>
+    {
+      const b = document.getElementById('turn');
+      b.addEventListener('click', () => {
+        const side = document.body.classList.toggle('side');
+        b.textContent = side ? 'Turn phone upright' : 'Turn phone sideways';
+        // Hand the keyboard back to the app so the arrow keys work.
+        b.blur();
+        setTimeout(() => document.querySelector('#phone flutter-view')?.focus(), 400);
+      });
+      addEventListener('flutter-first-frame', () => document.getElementById('boot')?.remove());
+    }
+  </script>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>
