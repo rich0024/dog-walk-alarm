@@ -105,6 +105,9 @@ abstract class Obstacle {
 
   /// The walk ended here; play this obstacle's side of it.
   void caught(Oops oops, Dog dog) {}
+
+  /// Back to how it started, for another try at this stretch.
+  void reset() {}
 }
 
 /// Draws with a callback, so obstacles can paint their moving parts.
@@ -245,6 +248,9 @@ class DripLedge extends Obstacle {
   void update(double dt, Dog dog) => _t += dt;
 
   @override
+  void reset() => _t = 0;
+
+  @override
   Oops? check(Dog dog, {required bool moving}) {
     for (var i = 0; i < columns; i++) {
       final p = _phase(i);
@@ -326,7 +332,7 @@ class GroundhogWatch extends Obstacle {
 
   /// How far back it can see the dog: about as far as the screen shows
   /// ahead of the dog, so it is always on screen when it spots you.
-  static const sight = 1150.0;
+  static const sight = 820.0;
 
   double get hogX => startX + trunkWidth + 90;
   double get burrowX => hogX + 150;
@@ -338,6 +344,16 @@ class GroundhogWatch extends Obstacle {
   late final Image _away, _turn, _look, _dive;
 
   double _nextAway() => awayTime * (0.65 + 0.7 * rng.nextDouble());
+
+  /// Whether the dog has got past, out of its sight.
+  bool _past = false;
+
+  @override
+  void reset() {
+    _past = false;
+    _awayFor = _nextAway();
+    _set(_Hog.away);
+  }
 
   @override
   double get endX => burrowX + 220;
@@ -382,7 +398,7 @@ class GroundhogWatch extends Obstacle {
     _t += dt;
     _stateTime += dt;
     // Once the dog is past, it goes back to minding its own business.
-    final past = dog.position.x > hogX + 70;
+    final past = _past = dog.position.x > hogX + 70;
     switch (_state) {
       case _Hog.away:
         if (_stateTime > _awayFor && !past) _set(_Hog.turning);
@@ -421,6 +437,7 @@ class GroundhogWatch extends Obstacle {
     ..strokeCap = StrokeCap.round;
 
   void _paintHog(Canvas canvas) {
+    _paintZone(canvas);
     final y = Course.groundY + 4;
     final bob = math.sin(_t * 3) * 2;
     switch (_state) {
@@ -447,21 +464,83 @@ class GroundhogWatch extends Obstacle {
     }
   }
 
+  static final _zone = Paint();
+  static final _eyeLine = Paint()
+    ..color = const Color(0xFF3B302B)
+    ..strokeWidth = 7
+    ..style = PaintingStyle.stroke
+    ..strokeCap = StrokeCap.round;
+
+  /// The stretch of path the groundhog can see, drawn on the ground with an
+  /// eye at its near end: faint while it looks away, glowing orange when it
+  /// is about to turn and while it looks. Gone once the dog is past.
+  void _paintZone(Canvas canvas) {
+    if (_past || _state == _Hog.diving || _state == _Hog.hidden) return;
+    final (alpha, open) = switch (_state) {
+      _Hog.away => (0.3, false),
+      _Hog.turning ||
+      _Hog.turningBack => (0.35 + 0.25 * (0.5 + 0.5 * math.sin(_t * 18)), true),
+      _ => (0.55, true),
+    };
+    final warm = _state != _Hog.away;
+    final c = warm ? const Color(0xFFD9824F) : const Color(0xFFF1E8D8);
+    _zone.color = c.withValues(alpha: alpha);
+    final left = hogX - sight, right = hogX + 70, y = Course.groundY + 18;
+    canvas.drawRRect(
+      RRect.fromLTRBR(left, y - 18, right, y + 18, const Radius.circular(18)),
+      _zone,
+    );
+    // The eye marker where its sight begins, on a little stake.
+    final e = Offset(left + 40, y - 120);
+    canvas.drawRect(Rect.fromLTWH(e.dx - 5, e.dy, 10, y - e.dy), _bubble);
+    canvas.drawCircle(e, 44, _bubble);
+    if (open) {
+      canvas.drawOval(
+        Rect.fromCenter(center: e, width: 58, height: 32),
+        _eyeLine,
+      );
+      canvas.drawCircle(e, 9, _ink);
+    } else {
+      canvas.drawArc(
+        Rect.fromCenter(center: e, width: 54, height: 28),
+        0.2,
+        math.pi - 0.4,
+        false,
+        _eyeLine,
+      );
+    }
+  }
+
   /// A little hummed note above its head while it looks away.
   void _note(Canvas canvas) {
-    final c = Offset(hogX + 62, Course.groundY - 205 + math.sin(_t * 2) * 4);
-    canvas.drawCircle(c, 24, _bubble);
-    canvas.drawLine(c + const Offset(4, 9), c + const Offset(4, -11), _ink);
-    canvas.drawLine(c + const Offset(4, -11), c + const Offset(11, -6), _ink);
-    canvas.drawCircle(c + const Offset(-1, 9), 6, _ink);
+    _bubbleAt(
+      canvas,
+      Offset(hogX + 80, Course.groundY - 225 + math.sin(_t * 2) * 6),
+      (c) {
+        c.drawLine(const Offset(4, 9), const Offset(4, -11), _ink);
+        c.drawLine(const Offset(4, -11), const Offset(11, -6), _ink);
+        c.drawCircle(const Offset(-1, 9), 6, _ink);
+      },
+    );
   }
 
   /// "!" while it is looking.
   void _alert(Canvas canvas) {
-    final c = Offset(hogX - 40, Course.groundY - 215);
-    canvas.drawCircle(c, 24, _bubble);
-    canvas.drawLine(c + const Offset(0, -11), c + const Offset(0, 4), _ink);
-    canvas.drawCircle(c + const Offset(0, 12), 3.2, _ink);
+    _bubbleAt(canvas, Offset(hogX - 60, Course.groundY - 235), (c) {
+      c.drawLine(const Offset(0, -11), const Offset(0, 4), _ink);
+      c.drawCircle(const Offset(0, 12), 3.2, _ink);
+    });
+  }
+
+  /// A round speech bubble at [at], with [draw] painting its symbol around
+  /// the origin, drawn large enough to read on a phone.
+  void _bubbleAt(Canvas canvas, Offset at, void Function(Canvas) draw) {
+    canvas.save();
+    canvas.translate(at.dx, at.dy);
+    canvas.scale(1.8);
+    canvas.drawCircle(Offset.zero, 24, _bubble);
+    draw(canvas);
+    canvas.restore();
   }
 }
 
@@ -496,9 +575,7 @@ class PineconeRoll extends Obstacle {
   void build(ObstacleKit kit) {
     _image = kit.image('pinecone');
     // Start with the section already rolling.
-    for (var x = _spawnX; x > startX; x -= speed * interval) {
-      _cones.add(x);
-    }
+    reset();
     parts.add(Painter(_paint, priority: 15));
   }
 
@@ -527,6 +604,16 @@ class PineconeRoll extends Obstacle {
       }
     }
     return null;
+  }
+
+  @override
+  void reset() {
+    _stopped = false;
+    _clock = 0;
+    _cones.clear();
+    for (var x = _spawnX; x > startX; x -= speed * interval) {
+      _cones.add(x);
+    }
   }
 
   @override
@@ -663,6 +750,16 @@ class FrogHop extends Obstacle {
       if (overlapX && overlapY) return Oops.frog;
     }
     return null;
+  }
+
+  @override
+  void reset() {
+    _stopped = false;
+    _t = 0;
+    for (final f in _frogs) {
+      f.resting = false;
+    }
+    _place();
   }
 
   @override

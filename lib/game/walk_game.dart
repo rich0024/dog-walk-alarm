@@ -61,6 +61,13 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
   /// Whether the walk that just ended beat the saved best.
   bool newBest = false;
 
+  /// Whether this walk used "Try this part again". Such walks don't count
+  /// toward the best.
+  bool retried = false;
+
+  /// The stretch the last walk ended on.
+  Obstacle? _failedOn;
+
   /// Big-jump charge, 0..1, or null when the jump button isn't charging.
   final charge = ValueNotifier<double?>(null);
 
@@ -243,7 +250,31 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
 
   // ---- Rules ---------------------------------------------------------------
 
+  /// Whether the walk ended on a stretch that can be tried again on its own.
+  bool get canRetryPart =>
+      endless.value && (_failedOn?.startX ?? 0) > Course.finishX;
+
+  /// Puts the dog back just before the stretch it missed, with that
+  /// stretch reset, keeping the distance walked. The walk no longer counts
+  /// toward the best.
+  void retryPart() {
+    final o = _failedOn;
+    if (o == null) return;
+    o.reset();
+    dog.reset();
+    dog.position.x = o.startX - 220;
+    retried = true;
+    oops = null;
+    newBest = false;
+    _failedOn = null;
+    _statusTimer = 0;
+    jumpCancel();
+    status.value = WalkStatus.playing;
+  }
+
   void restart() {
+    retried = false;
+    _failedOn = null;
     _clearEndless();
     dog.reset();
     _play('sfx_shake');
@@ -400,7 +431,7 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
       final hit = o.check(d, moving: moving);
       if (hit != null) {
         o.caught(hit, d);
-        return _fail(hit);
+        return _fail(hit, on: o);
       }
     }
 
@@ -545,15 +576,28 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
 
   void _saveBest() {
     final d = distance.value;
-    if (d > best.value) bestStore.save(d);
+    if (!retried && d > best.value) bestStore.save(d);
   }
 
-  void _fail(Oops kind) {
+  /// The stretch at the dog's feet, for a wet ending.
+  Obstacle? _obstacleAt(double x) {
+    for (final o in _obstacles) {
+      if (x >= o.startX - 60 && x <= o.endX + 60) return o;
+    }
+    return null;
+  }
+
+  void _fail(Oops kind, {Obstacle? on}) {
     jumpCancel();
     oops = kind;
-    newBest = endless.value && distance.value > best.value && best.value > 0;
+    _failedOn = on ?? _obstacleAt(dog.position.x);
+    newBest =
+        endless.value &&
+        !retried &&
+        distance.value > best.value &&
+        best.value > 0;
     _saveBest();
-    if (distance.value > best.value) best.value = distance.value;
+    if (!retried && distance.value > best.value) best.value = distance.value;
     status.value = WalkStatus.failed;
     _statusTimer = 0;
     switch (kind) {

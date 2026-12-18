@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/alarm_config.dart';
 import '../services/alarm_controller.dart';
+import '../services/best_walk.dart';
 import '../theme.dart';
 import '../widgets/dog_sprite.dart';
 import '../widgets/pill_button.dart';
@@ -24,9 +25,25 @@ class AlarmListScreen extends StatefulWidget {
 class _AlarmListScreenState extends State<AlarmListScreen> {
   late final Timer _minuteTimer;
 
+  /// The longest walk so far, in metres (0 before the first one).
+  double _best = 0;
+
+  Future<void> _loadBest() async {
+    final b = await const BestWalk().load();
+    if (mounted) setState(() => _best = b);
+  }
+
+  Future<void> _walk() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const WalkScreen(practice: true)),
+    );
+    _loadBest();
+  }
+
   @override
   void initState() {
     super.initState();
+    _loadBest();
     // Keeps "Next alarm in ..." current.
     _minuteTimer =
         Timer.periodic(const Duration(seconds: 20), (_) => setState(() {}));
@@ -100,6 +117,20 @@ class _AlarmListScreenState extends State<AlarmListScreen> {
                           ),
                         ),
                 ),
+                if (_best > 0)
+                  Center(
+                    child: Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: const Color(0xCC24232A),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text('Best walk  ${_best.toStringAsFixed(1)} m',
+                          style: nunito(15, 800)),
+                    ),
+                  ),
                 Center(
                   child: SizedBox(
                     width: 210,
@@ -108,11 +139,7 @@ class _AlarmListScreenState extends State<AlarmListScreen> {
                       height: 46,
                       label: 'Endless walk',
                       icon: 'icon_paw',
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const WalkScreen(practice: true),
-                        ),
-                      ),
+                      onPressed: _walk,
                     ),
                   ),
                 ),

@@ -101,6 +101,7 @@ class _WalkScreenState extends State<WalkScreen> {
                   ? _EndlessFailPanel(
                       game: _game,
                       onRetry: _game.restart,
+                      onRetryPart: _game.canRetryPart ? _game.retryPart : null,
                       onDone: _done,
                     )
                   : _FailPanel(
@@ -118,10 +119,18 @@ class _WalkScreenState extends State<WalkScreen> {
               SafeArea(
                 child: Align(
                   alignment: Alignment.topRight,
-                  child: IconButton(
-                    tooltip: 'Close',
-                    onPressed: _done,
-                    icon: const Icon(Icons.close, color: Palette.cream),
+                  // Inset so rounded screen corners never clip it.
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(0, 10, 26, 0),
+                    child: IconButton(
+                      tooltip: 'Close',
+                      onPressed: _done,
+                      style: IconButton.styleFrom(
+                        backgroundColor: const Color(0x8024232A),
+                        fixedSize: const Size(46, 46),
+                      ),
+                      icon: const Icon(Icons.close, color: Palette.cream),
+                    ),
                   ),
                 ),
               ),
@@ -142,7 +151,9 @@ class _TopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+        // Extra room at the sides keeps clear of rounded screen corners,
+        // which SafeArea doesn't know about.
+        padding: const EdgeInsets.fromLTRB(32, 12, 32, 0),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -167,7 +178,8 @@ class _TopBar extends StatelessWidget {
               ),
             ),
             Expanded(
-              child: Center(
+              child: Align(
+                alignment: Alignment.topCenter,
                 child: ValueListenableBuilder<bool>(
                   valueListenable: game.endless,
                   builder: (_, endless, _) => endless
@@ -203,7 +215,7 @@ class _ScorePill extends StatelessWidget {
       valueListenable: game.distance,
       builder: (_, m, _) {
         final best = game.best.value;
-        final beaten = best > 0 && m > best;
+        final beaten = !game.retried && best > 0 && m > best;
         return Container(
           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 8),
           decoration: BoxDecoration(
@@ -219,7 +231,9 @@ class _ScorePill extends StatelessWidget {
               ),
               const SizedBox(width: 16),
               Text(
-                beaten
+                game.retried
+                    ? 'Retry walk'
+                    : beaten
                     ? 'NEW BEST!'
                     : best > 0
                     ? 'Best ${best.toStringAsFixed(1)} m'
@@ -477,17 +491,18 @@ class _JumpButtonState extends State<_JumpButton> {
 }
 
 class _Panel extends StatelessWidget {
-  const _Panel({required this.child});
+  const _Panel({required this.child, this.width = 380});
 
   final Widget child;
+  final double width;
 
   @override
   Widget build(BuildContext context) {
     return Align(
-      alignment: const Alignment(0.35, -0.2),
+      alignment: Alignment.center,
       child: Container(
-        width: 380,
-        padding: const EdgeInsets.fromLTRB(28, 24, 28, 24),
+        width: width,
+        padding: const EdgeInsets.fromLTRB(28, 20, 28, 20),
         decoration: BoxDecoration(
           color: Palette.card,
           borderRadius: BorderRadius.circular(26),
@@ -550,11 +565,15 @@ class _EndlessFailPanel extends StatelessWidget {
   const _EndlessFailPanel({
     required this.game,
     required this.onRetry,
+    required this.onRetryPart,
     required this.onDone,
   });
 
   final WalkGame game;
   final VoidCallback onRetry;
+
+  /// Replays just the stretch that was missed; null when there isn't one.
+  final VoidCallback? onRetryPart;
   final VoidCallback onDone;
 
   static String title(Oops? o) => switch (o) {
@@ -574,57 +593,73 @@ class _EndlessFailPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final m = game.distance.value;
+    final retryPart = onRetryPart;
     return _Panel(
+      width: 470,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
             title(game.oops),
             textAlign: TextAlign.center,
-            style: nunito(28, 800),
+            style: nunito(27, 800),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 2),
           Text(
             line(game.oops),
             textAlign: TextAlign.center,
             style: nunito(15, 600, color: Palette.muted),
           ),
-          const SizedBox(height: 12),
-          Text('You walked ${m.toStringAsFixed(1)} m', style: nunito(19, 800)),
-          const SizedBox(height: 2),
+          const SizedBox(height: 10),
           Text(
-            game.newBest
-                ? 'New best!'
-                : 'Best ${game.best.value.toStringAsFixed(1)} m',
+            game.retried
+                ? 'You walked ${m.toStringAsFixed(1)} m  ·  retries don\'t count'
+                : game.newBest
+                ? 'You walked ${m.toStringAsFixed(1)} m  ·  new best!'
+                : 'You walked ${m.toStringAsFixed(1)} m  ·  '
+                      'best ${game.best.value.toStringAsFixed(1)} m',
+            textAlign: TextAlign.center,
             style: nunito(
-              16,
+              17,
               800,
-              color: game.newBest ? Palette.orange : Palette.muted,
+              color: game.newBest ? Palette.orange : Palette.cream,
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               SizedBox(
-                width: 150,
+                width: 110,
                 child: PillButton(
                   primary: false,
                   label: 'Done',
-                  height: 50,
+                  height: 48,
                   onPressed: onDone,
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               SizedBox(
-                width: 170,
+                width: retryPart == null ? 170 : 140,
                 child: PillButton(
-                  label: 'Walk again',
-                  icon: 'icon_paw',
-                  height: 50,
+                  primary: retryPart == null,
+                  label: retryPart == null ? 'Walk again' : 'Start over',
+                  icon: retryPart == null ? 'icon_paw' : null,
+                  height: 48,
                   onPressed: onRetry,
                 ),
               ),
+              if (retryPart != null) ...[
+                const SizedBox(width: 10),
+                SizedBox(
+                  width: 150,
+                  child: PillButton(
+                    label: 'Try this part',
+                    height: 48,
+                    onPressed: retryPart,
+                  ),
+                ),
+              ],
             ],
           ),
         ],
