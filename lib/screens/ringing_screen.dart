@@ -8,7 +8,7 @@ import '../widgets/dog_sprite.dart';
 import '../widgets/pill_button.dart';
 import '../widgets/scene_background.dart';
 import 'format.dart';
-import 'rotate_screen.dart';
+import 'walk_screen.dart';
 
 class RingingScreen extends StatefulWidget {
   const RingingScreen({super.key, required this.controller});
@@ -65,7 +65,7 @@ class _RingingScreenState extends State<RingingScreen> {
                     icon: 'icon_paw',
                     onPressed: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                          builder: (_) => const RotateScreen()),
+                          builder: (_) => const WalkScreen()),
                     ),
                   ),
                   const SizedBox(height: 14),

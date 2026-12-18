@@ -90,6 +90,10 @@ def main():
         (img_out / folder).mkdir(parents=True, exist_ok=True)
         for n in names:
             shutil.copy(src / folder / n, img_out / folder / n)
+    # Endless-walk obstacles and the dog's still poses, already at game size.
+    (img_out / "obstacles").mkdir(parents=True, exist_ok=True)
+    for p in (src / "obstacles").glob("*.png"):
+        shutil.copy(p, img_out / "obstacles" / p.name)
     for sub in ("components", "icons"):
         (img_out / "ui" / sub).mkdir(parents=True, exist_ok=True)
         for p in (src / "ui" / sub).glob("*.png"):

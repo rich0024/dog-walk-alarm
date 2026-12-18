@@ -10,7 +10,7 @@ import '../widgets/pill_button.dart';
 import '../widgets/scene_background.dart';
 import 'alarm_editor.dart';
 import 'format.dart';
-import 'rotate_screen.dart';
+import 'walk_screen.dart';
 
 class AlarmListScreen extends StatefulWidget {
   const AlarmListScreen({super.key, required this.controller});
@@ -106,11 +106,11 @@ class _AlarmListScreenState extends State<AlarmListScreen> {
                     child: PillButton(
                       primary: false,
                       height: 46,
-                      label: 'Practice walk',
+                      label: 'Endless walk',
                       icon: 'icon_paw',
                       onPressed: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
-                          builder: (_) => const RotateScreen(practice: true),
+                          builder: (_) => const WalkScreen(practice: true),
                         ),
                       ),
                     ),

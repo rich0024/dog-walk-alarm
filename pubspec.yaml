@@ -67,6 +67,7 @@ flutter:
     - assets/images/anim/
     - assets/images/backgrounds/
     - assets/images/props/
+    - assets/images/obstacles/
     - assets/images/ui/components/
     - assets/images/ui/icons/
     - assets/audio/alarms/

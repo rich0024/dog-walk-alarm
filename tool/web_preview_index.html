@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Dog Walk Alarm</title>
-  <meta name="claude:search" content="A playable browser preview of the Dog Walk Alarm app, an alarm clock you turn off by walking a white bichon 10 metres past puddles. Set alarms, let one ring, snooze, and play the side-scrolling walk with arrow keys and Space, in a painted dusk mountain scene shown inside a phone frame you can turn sideways.">
+  <meta name="claude:search" content="A playable browser preview of the Dog Walk Alarm app, an alarm clock you turn off by walking a white bichon 10 metres past puddles, then an endless walk past dripping ledges, a shy groundhog, rolling pinecones, hopping frogs, stepping stones and stumps for a best distance. Set alarms, let one ring, snooze, and play the side-scrolling walk with arrow keys and Space, in a painted dusk mountain scene shown inside a phone frame that turns sideways for the walk.">
   <link rel="icon" type="image/png" href="favicon.png">
   <style>
     *{box-sizing:border-box}
@@ -31,13 +31,16 @@
   <script>
     {
       const b = document.getElementById('turn');
-      b.addEventListener('click', () => {
-        const side = document.body.classList.toggle('side');
+      const turn = (side) => {
+        document.body.classList.toggle('side', side);
         b.textContent = side ? 'Turn phone upright' : 'Turn phone sideways';
         // Hand the keyboard back to the app so the arrow keys work.
         b.blur();
         setTimeout(() => document.querySelector('#phone flutter-view')?.focus(), 400);
-      });
+      };
+      b.addEventListener('click', () => turn(!document.body.classList.contains('side')));
+      // The app turns the "phone" itself when a walk starts and ends.
+      window.dogWalkOrientation = (mode) => turn(mode === 'landscape');
       addEventListener('flutter-first-frame', () => document.getElementById('boot')?.remove());
     }
   </script>
