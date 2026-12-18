@@ -101,7 +101,6 @@ class _WalkScreenState extends State<WalkScreen> {
                   ? _EndlessFailPanel(
                       game: _game,
                       onRetry: _game.restart,
-                      onRetryPart: _game.canRetryPart ? _game.retryPart : null,
                       onDone: _done,
                     )
                   : _FailPanel(
@@ -215,7 +214,7 @@ class _ScorePill extends StatelessWidget {
       valueListenable: game.distance,
       builder: (_, m, _) {
         final best = game.best.value;
-        final beaten = !game.retried && best > 0 && m > best;
+        final beaten = best > 0 && m > best;
         return Container(
           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 8),
           decoration: BoxDecoration(
@@ -231,9 +230,7 @@ class _ScorePill extends StatelessWidget {
               ),
               const SizedBox(width: 16),
               Text(
-                game.retried
-                    ? 'Retry walk'
-                    : beaten
+                beaten
                     ? 'NEW BEST!'
                     : best > 0
                     ? 'Best ${best.toStringAsFixed(1)} m'
@@ -565,15 +562,11 @@ class _EndlessFailPanel extends StatelessWidget {
   const _EndlessFailPanel({
     required this.game,
     required this.onRetry,
-    required this.onRetryPart,
     required this.onDone,
   });
 
   final WalkGame game;
   final VoidCallback onRetry;
-
-  /// Replays just the stretch that was missed; null when there isn't one.
-  final VoidCallback? onRetryPart;
   final VoidCallback onDone;
 
   static String title(Oops? o) => switch (o) {
@@ -593,7 +586,6 @@ class _EndlessFailPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final m = game.distance.value;
-    final retryPart = onRetryPart;
     return _Panel(
       width: 470,
       child: Column(
@@ -612,9 +604,7 @@ class _EndlessFailPanel extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Text(
-            game.retried
-                ? 'You walked ${m.toStringAsFixed(1)} m  ·  retries don\'t count'
-                : game.newBest
+            game.newBest
                 ? 'You walked ${m.toStringAsFixed(1)} m  ·  new best!'
                 : 'You walked ${m.toStringAsFixed(1)} m  ·  '
                       'best ${game.best.value.toStringAsFixed(1)} m',
@@ -640,26 +630,14 @@ class _EndlessFailPanel extends StatelessWidget {
               ),
               const SizedBox(width: 10),
               SizedBox(
-                width: retryPart == null ? 170 : 140,
+                width: 170,
                 child: PillButton(
-                  primary: retryPart == null,
-                  label: retryPart == null ? 'Walk again' : 'Start over',
-                  icon: retryPart == null ? 'icon_paw' : null,
+                  label: 'Walk again',
+                  icon: 'icon_paw',
                   height: 48,
                   onPressed: onRetry,
                 ),
               ),
-              if (retryPart != null) ...[
-                const SizedBox(width: 10),
-                SizedBox(
-                  width: 150,
-                  child: PillButton(
-                    label: 'Try this part',
-                    height: 48,
-                    onPressed: retryPart,
-                  ),
-                ),
-              ],
             ],
           ),
         ],

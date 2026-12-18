@@ -105,9 +105,6 @@ abstract class Obstacle {
 
   /// The walk ended here; play this obstacle's side of it.
   void caught(Oops oops, Dog dog) {}
-
-  /// Back to how it started, for another try at this stretch.
-  void reset() {}
 }
 
 /// Draws with a callback, so obstacles can paint their moving parts.
@@ -248,9 +245,6 @@ class DripLedge extends Obstacle {
   void update(double dt, Dog dog) => _t += dt;
 
   @override
-  void reset() => _t = 0;
-
-  @override
   Oops? check(Dog dog, {required bool moving}) {
     for (var i = 0; i < columns; i++) {
       final p = _phase(i);
@@ -347,13 +341,6 @@ class GroundhogWatch extends Obstacle {
 
   /// Whether the dog has got past, out of its sight.
   bool _past = false;
-
-  @override
-  void reset() {
-    _past = false;
-    _awayFor = _nextAway();
-    _set(_Hog.away);
-  }
 
   @override
   double get endX => burrowX + 220;
@@ -574,8 +561,7 @@ class PineconeRoll extends Obstacle {
   @override
   void build(ObstacleKit kit) {
     _image = kit.image('pinecone');
-    // Start with the section already rolling.
-    reset();
+    _fill();
     parts.add(Painter(_paint, priority: 15));
   }
 
@@ -606,11 +592,8 @@ class PineconeRoll extends Obstacle {
     return null;
   }
 
-  @override
-  void reset() {
-    _stopped = false;
-    _clock = 0;
-    _cones.clear();
+  /// Fills the stretch with cones already rolling.
+  void _fill() {
     for (var x = _spawnX; x > startX; x -= speed * interval) {
       _cones.add(x);
     }
@@ -750,16 +733,6 @@ class FrogHop extends Obstacle {
       if (overlapX && overlapY) return Oops.frog;
     }
     return null;
-  }
-
-  @override
-  void reset() {
-    _stopped = false;
-    _t = 0;
-    for (final f in _frogs) {
-      f.resting = false;
-    }
-    _place();
   }
 
   @override
