@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../game/accessories.dart';
 import '../game/breeds.dart';
 import '../game/stages.dart';
+import '../game/wardrobe.dart';
 import '../models/alarm_config.dart';
 import '../services/alarm_controller.dart';
 import '../theme.dart';
@@ -70,15 +72,6 @@ class _AlarmListScreenState extends State<AlarmListScreen> {
                   children: [
                     Expanded(child: Text('Alarms', style: nunito(34, 800))),
                     _RoundIconButton(
-                      icon: 'icon_paw',
-                      tooltip: 'Your dog',
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                            builder: (_) => const DogPickerScreen()),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    _RoundIconButton(
                       icon: 'icon_plus',
                       tooltip: 'Add alarm',
                       onPressed: () => _edit(),
@@ -97,7 +90,14 @@ class _AlarmListScreenState extends State<AlarmListScreen> {
                     style: nunito(17, 600),
                   ),
                 ]),
-                const SizedBox(height: 18),
+                const SizedBox(height: 14),
+                _DressUpCard(
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                        builder: (_) => const DogPickerScreen()),
+                  ),
+                ),
+                const SizedBox(height: 14),
                 Expanded(
                   child: c.alarms.isEmpty
                       ? Align(
@@ -130,6 +130,69 @@ class _AlarmListScreenState extends State<AlarmListScreen> {
                 ),
                 const SizedBox(height: 16),
               ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The dog awake in what it wears, with its name: the way in to
+/// dressing it up.
+class _DressUpCard extends StatelessWidget {
+  const _DressUpCard({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: Listenable.merge(
+          [Breed.dogName, Breed.current, Wearing.current, Wardrobe.stars]),
+      builder: (context, _) => Semantics(
+        button: true,
+        label: 'Dress up ${Breed.called()}',
+        child: Material(
+          color: Palette.card,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
+            side: const BorderSide(color: Palette.orange, width: 2),
+          ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(22),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(6, 4, 16, 4),
+              child: Row(
+                children: [
+                  const DogSprite('walk', height: 104),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          Breed.dogName.value.trim().isEmpty
+                              ? 'Your dog'
+                              : Breed.dogName.value.trim(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: nunito(21, 800),
+                        ),
+                        Text('Tap to dress up',
+                            style: nunito(15, 700, color: Palette.orange)),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.star_rounded,
+                      color: Palette.orange, size: 22),
+                  Text('${Wardrobe.stars.value}', style: nunito(18, 800)),
+                  const SizedBox(width: 6),
+                  const Icon(Icons.chevron_right_rounded,
+                      color: Palette.cream, size: 28),
+                ],
+              ),
             ),
           ),
         ),

@@ -33,6 +33,16 @@ class _DogPickerScreenState extends State<DogPickerScreen> {
         backgroundColor: Palette.navy,
         foregroundColor: Palette.cream,
         title: Text('Your dog', style: nunito(26, 800)),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: Palette.orange),
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text('Done', style: nunito(16, 800, color: Palette.navy)),
+            ),
+          ),
+        ],
       ),
       body: ValueListenableBuilder<Breed>(
         valueListenable: Breed.current,
