@@ -31,6 +31,26 @@ const _reskin = {
   'props/puddle_large.png',
 };
 
+/// Cottage Garden keeps Pine Lake's frog and water puddles.
+const _garden = {
+  'backgrounds/E2_mountain.png',
+  'backgrounds/E3_far_hills_tile.png',
+  'backgrounds/E4_mid_trees_tile.png',
+  'backgrounds/E5_ground_tile.png',
+  'backgrounds/E6_foreground_tile.png',
+  'obstacles/rock_ledge.png',
+  'obstacles/fallen_trunk.png',
+  'obstacles/groundhog_away.png',
+  'obstacles/groundhog_turn.png',
+  'obstacles/groundhog_look.png',
+  'obstacles/groundhog_dive.png',
+  'obstacles/burrow.png',
+  'obstacles/pinecone.png',
+  'obstacles/stump_short.png',
+  'obstacles/stump_medium.png',
+  'obstacles/stump_tall.png',
+};
+
 /// The dog's sheets and poses with its winter outfit on.
 const _outfit = {
   'anim/walk.png',
@@ -61,7 +81,12 @@ enum Scene {
     music: 'music_christmas_loop',
     art: {..._reskin, ..._outfit},
   ),
-  cottageGarden('Cottage Garden'),
+  cottageGarden(
+    'Cottage Garden',
+    ready: true,
+    music: 'music_garden_loop',
+    art: _garden,
+  ),
   lighthouseCove('Lighthouse Cove');
 
   const Scene(
@@ -334,6 +359,40 @@ class Stage {
         _Stretch(Section.pinecones, 4),
         _Stretch(Section.stones, 4),
       ], 43),
+    ],
+    Scene.cottageGarden: [
+      Stage._(Scene.cottageGarden, StageKind.alarm, const [], 0),
+      Stage._(Scene.cottageGarden, StageKind.easy, const [
+        _Puddle(PuddleSize.small),
+        _Stretch(Section.pinecones, 0),
+        _Puddle(PuddleSize.large),
+        _Stretch(Section.drips, 0),
+        _Puddle(PuddleSize.medium),
+        _Stretch(Section.pinecones, 1),
+        _Puddle(PuddleSize.small),
+        _Stretch(Section.drips, 1),
+        _Puddle(PuddleSize.large),
+        _Stretch(Section.drips, 2),
+        _Puddle(PuddleSize.medium),
+      ], 51),
+      Stage._(Scene.cottageGarden, StageKind.hard, const [
+        _Stretch(Section.groundhog, 2),
+        _Puddle(PuddleSize.medium),
+        _Stretch(Section.stones, 2),
+        _Stretch(Section.drips, 3),
+        _Puddle(PuddleSize.large),
+        _Stretch(Section.frogs, 2),
+        _Stretch(Section.stumps, 3),
+        _Stretch(Section.pinecones, 3),
+        _Puddle(PuddleSize.medium),
+        _Stretch(Section.groundhog, 4),
+        _Stretch(Section.drips, 4),
+        _Stretch(Section.stones, 4),
+        _Puddle(PuddleSize.large),
+        _Stretch(Section.frogs, 4),
+        _Stretch(Section.pinecones, 4),
+        _Stretch(Section.stumps, 4),
+      ], 53),
     ],
   };
 }
