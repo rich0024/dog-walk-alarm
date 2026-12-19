@@ -41,9 +41,15 @@ class _WalkScreenState extends State<WalkScreen> {
   bool _showPanel = false;
   Timer? _panelTimer;
 
+  /// Walks on screen. "Next stage" swaps one walk for another, and the old
+  /// one is disposed after the new one starts: only the last one to go
+  /// turns the phone back upright.
+  static int _open = 0;
+
   @override
   void initState() {
     super.initState();
+    _open++;
     SystemChrome.setPreferredOrientations([
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
@@ -60,9 +66,11 @@ class _WalkScreenState extends State<WalkScreen> {
   void dispose() {
     _panelTimer?.cancel();
     _game.status.removeListener(_onStatus);
-    SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
-    previewOrientation(landscape: false);
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    if (--_open == 0) {
+      SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+      previewOrientation(landscape: false);
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    }
     super.dispose();
   }
 
