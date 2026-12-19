@@ -18,8 +18,7 @@ Future<void> showAlarmEditor(
     isScrollControlled: true,
     backgroundColor: Palette.navy,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-    ),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
     builder: (_) => _AlarmEditor(controller: controller, alarm: alarm),
   );
 }
@@ -63,25 +62,21 @@ class _AlarmEditorState extends State<_AlarmEditor> {
     final a = widget.alarm;
     if (a == null) {
       await c.addAlarm(
-        hour: _hour,
-        minute: _minute,
-        weekdays: _days,
-        snoozeMinutes: _snooze,
-        sound: _sound,
-        walk: _walk,
-      );
+          hour: _hour,
+          minute: _minute,
+          weekdays: _days,
+          snoozeMinutes: _snooze,
+          sound: _sound,
+          walk: _walk);
     } else {
-      await c.updateAlarm(
-        a.copyWith(
+      await c.updateAlarm(a.copyWith(
           hour: _hour,
           minute: _minute,
           weekdays: _days,
           snoozeMinutes: _snooze,
           sound: _sound,
           walk: _walk,
-          enabled: true,
-        ),
-      );
+          enabled: true));
     }
     if (mounted) Navigator.of(context).pop();
   }
@@ -101,26 +96,19 @@ class _AlarmEditorState extends State<_AlarmEditor> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    widget.alarm == null ? 'New alarm' : 'Edit alarm',
-                    style: nunito(24, 800),
-                  ),
+            Row(children: [
+              Expanded(
+                child: Text(widget.alarm == null ? 'New alarm' : 'Edit alarm',
+                    style: nunito(24, 800)),
+              ),
+              if (widget.alarm != null && !_ringingNow)
+                IconButton(
+                  tooltip: 'Delete alarm',
+                  onPressed: _delete,
+                  icon: Image.asset('assets/images/ui/icons/icon_trash.png',
+                      width: 26, color: Palette.cream),
                 ),
-                if (widget.alarm != null && !_ringingNow)
-                  IconButton(
-                    tooltip: 'Delete alarm',
-                    onPressed: _delete,
-                    icon: Image.asset(
-                      'assets/images/ui/icons/icon_trash.png',
-                      width: 26,
-                      color: Palette.cream,
-                    ),
-                  ),
-              ],
-            ),
+            ]),
             SizedBox(
               height: 180,
               child: CupertinoTheme(
@@ -132,13 +120,8 @@ class _AlarmEditorState extends State<_AlarmEditor> {
                 ),
                 child: CupertinoDatePicker(
                   mode: CupertinoDatePickerMode.time,
-                  initialDateTime: DateTime(
-                    now.year,
-                    now.month,
-                    now.day,
-                    _hour,
-                    _minute,
-                  ),
+                  initialDateTime:
+                      DateTime(now.year, now.month, now.day, _hour, _minute),
                   onDateTimeChanged: (t) => setState(() {
                     _hour = t.hour;
                     _minute = t.minute;
@@ -156,17 +139,14 @@ class _AlarmEditorState extends State<_AlarmEditor> {
                   _DayChip(
                     label: dayLetter(d),
                     selected: _days.contains(d),
-                    onTap: () => setState(
-                      () => _days.contains(d) ? _days.remove(d) : _days.add(d),
-                    ),
+                    onTap: () => setState(() =>
+                        _days.contains(d) ? _days.remove(d) : _days.add(d)),
                   ),
               ],
             ),
             const SizedBox(height: 16),
-            Text(
-              'Snooze length: $_snooze min  (2 snoozes)',
-              style: nunito(15, 700, color: Palette.muted),
-            ),
+            Text('Snooze length: $_snooze min  (2 snoozes)',
+                style: nunito(15, 700, color: Palette.muted)),
             Slider(
               value: _snooze.toDouble(),
               min: minSnoozeMinutes.toDouble(),
@@ -187,10 +167,8 @@ class _AlarmEditorState extends State<_AlarmEditor> {
               onSelectionChanged: (v) => setState(() => _sound = v.first),
             ),
             const SizedBox(height: 16),
-            Text(
-              'Walk (10 m to stop the alarm)',
-              style: nunito(15, 700, color: Palette.muted),
-            ),
+            Text('Walk (10 m to stop the alarm)',
+                style: nunito(15, 700, color: Palette.muted)),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -200,9 +178,8 @@ class _AlarmEditorState extends State<_AlarmEditor> {
                   ChoiceChip(
                     label: Text(s.ready ? s.label : '${s.label} (soon)'),
                     selected: _walk == s.name,
-                    onSelected: s.ready
-                        ? (_) => setState(() => _walk = s.name)
-                        : null,
+                    onSelected:
+                        s.ready ? (_) => setState(() => _walk = s.name) : null,
                   ),
                 ChoiceChip(
                   label: const Text('Random'),
@@ -229,11 +206,8 @@ class _AlarmEditorState extends State<_AlarmEditor> {
 }
 
 class _DayChip extends StatelessWidget {
-  const _DayChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
+  const _DayChip(
+      {required this.label, required this.selected, required this.onTap});
 
   final String label;
   final bool selected;
@@ -252,9 +226,7 @@ class _DayChip extends StatelessWidget {
           shape: BoxShape.circle,
           color: selected ? Palette.orange : Colors.transparent,
           border: Border.all(
-            color: selected ? Palette.orange : Palette.taupe,
-            width: 2,
-          ),
+              color: selected ? Palette.orange : Palette.taupe, width: 2),
         ),
         child: Text(label, style: nunito(16, 800)),
       ),

@@ -27,23 +27,16 @@ class SceneBackground extends StatelessWidget {
   /// sit this much lower.
   static const _shift = _h - 1080.0;
 
-  Widget _layer(
-    String file,
-    double width,
-    double height,
-    double bottom, {
-    double centerX = _w / 2,
-  }) => Positioned(
-    left: centerX - width / 2,
-    top: bottom + _shift - height,
-    width: width,
-    height: height,
-    child: Image.asset(
-      'assets/images/backgrounds/$file',
-      fit: BoxFit.fill,
-      filterQuality: FilterQuality.medium,
-    ),
-  );
+  Widget _layer(String file, double width, double height, double bottom,
+          {double centerX = _w / 2}) =>
+      Positioned(
+        left: centerX - width / 2,
+        top: bottom + _shift - height,
+        width: width,
+        height: height,
+        child: Image.asset('assets/images/backgrounds/$file',
+            fit: BoxFit.fill, filterQuality: FilterQuality.medium),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -66,10 +59,8 @@ class SceneBackground extends StatelessWidget {
                     top: 0,
                     width: 3926,
                     height: _h,
-                    child: Image.asset(
-                      'assets/images/backgrounds/E1_sky.png',
-                      fit: BoxFit.fill,
-                    ),
+                    child: Image.asset('assets/images/backgrounds/E1_sky.png',
+                        fit: BoxFit.fill),
                   ),
                   _layer('E2_mountain.png', 1500, 316, 761, centerX: 700),
                   _layer('E3_far_hills_tile.png', 2834, 430, 840),

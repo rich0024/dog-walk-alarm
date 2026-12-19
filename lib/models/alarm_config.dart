@@ -99,16 +99,16 @@ class AlarmConfig {
   }
 
   Map<String, dynamic> toJson() => {
-    'id': id,
-    'hour': hour,
-    'minute': minute,
-    'weekdays': weekdays.toList()..sort(),
-    'enabled': enabled,
-    'snoozeMinutes': snoozeMinutes,
-    'sound': sound.name,
-    'walk': walk,
-    'armedFor': armedFor?.millisecondsSinceEpoch,
-  };
+        'id': id,
+        'hour': hour,
+        'minute': minute,
+        'weekdays': weekdays.toList()..sort(),
+        'enabled': enabled,
+        'snoozeMinutes': snoozeMinutes,
+        'sound': sound.name,
+        'walk': walk,
+        'armedFor': armedFor?.millisecondsSinceEpoch,
+      };
 
   factory AlarmConfig.fromJson(Map<String, dynamic> json) {
     final armed = json['armedFor'] as int?;
@@ -118,15 +118,12 @@ class AlarmConfig {
       minute: json['minute'] as int,
       weekdays: {...(json['weekdays'] as List? ?? const []).cast<int>()},
       enabled: json['enabled'] as bool? ?? true,
-      snoozeMinutes: (json['snoozeMinutes'] as int? ?? 8).clamp(
-        minSnoozeMinutes,
-        maxSnoozeMinutes,
-      ),
+      snoozeMinutes: (json['snoozeMinutes'] as int? ?? 8)
+          .clamp(minSnoozeMinutes, maxSnoozeMinutes),
       sound: AlarmSound.byName(json['sound'] as String?),
       walk: json['walk'] as String? ?? 'pineLake',
-      armedFor: armed == null
-          ? null
-          : DateTime.fromMillisecondsSinceEpoch(armed),
+      armedFor:
+          armed == null ? null : DateTime.fromMillisecondsSinceEpoch(armed),
     );
   }
 }
@@ -152,25 +149,24 @@ class RingSession {
   int get snoozesLeft => maxSnoozes - snoozesUsed;
 
   RingSession copyWith({DateTime? ringAt, int? snoozesUsed}) => RingSession(
-    alarmId: alarmId,
-    firstRangAt: firstRangAt,
-    ringAt: ringAt ?? this.ringAt,
-    snoozesUsed: snoozesUsed ?? this.snoozesUsed,
-  );
+        alarmId: alarmId,
+        firstRangAt: firstRangAt,
+        ringAt: ringAt ?? this.ringAt,
+        snoozesUsed: snoozesUsed ?? this.snoozesUsed,
+      );
 
   Map<String, dynamic> toJson() => {
-    'alarmId': alarmId,
-    'firstRangAt': firstRangAt.millisecondsSinceEpoch,
-    'ringAt': ringAt.millisecondsSinceEpoch,
-    'snoozesUsed': snoozesUsed,
-  };
+        'alarmId': alarmId,
+        'firstRangAt': firstRangAt.millisecondsSinceEpoch,
+        'ringAt': ringAt.millisecondsSinceEpoch,
+        'snoozesUsed': snoozesUsed,
+      };
 
   factory RingSession.fromJson(Map<String, dynamic> json) => RingSession(
-    alarmId: json['alarmId'] as int,
-    firstRangAt: DateTime.fromMillisecondsSinceEpoch(
-      json['firstRangAt'] as int,
-    ),
-    ringAt: DateTime.fromMillisecondsSinceEpoch(json['ringAt'] as int),
-    snoozesUsed: json['snoozesUsed'] as int? ?? 0,
-  );
+        alarmId: json['alarmId'] as int,
+        firstRangAt:
+            DateTime.fromMillisecondsSinceEpoch(json['firstRangAt'] as int),
+        ringAt: DateTime.fromMillisecondsSinceEpoch(json['ringAt'] as int),
+        snoozesUsed: json['snoozesUsed'] as int? ?? 0,
+      );
 }

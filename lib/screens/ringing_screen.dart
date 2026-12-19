@@ -54,11 +54,8 @@ class _RingingScreenState extends State<RingingScreen> {
               child: Column(
                 children: [
                   const SizedBox(height: 28),
-                  Image.asset(
-                    'assets/images/ui/icons/icon_bell.png',
-                    width: 44,
-                    color: Palette.cream,
-                  ),
+                  Image.asset('assets/images/ui/icons/icon_bell.png',
+                      width: 44, color: Palette.cream),
                   Text(clock(now), style: nunito(104, 800)),
                   Text(longDate(now), style: nunito(20, 700)),
                   const SizedBox(height: 6),
@@ -69,12 +66,10 @@ class _RingingScreenState extends State<RingingScreen> {
                     icon: 'icon_paw',
                     onPressed: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                        builder: (_) => WalkScreen(
-                          stage: Stage.forAlarm(
-                            c.ringingAlarm?.walk ?? 'pineLake',
-                          ),
-                        ),
-                      ),
+                          builder: (_) => WalkScreen(
+                                stage: Stage.forAlarm(
+                                    c.ringingAlarm?.walk ?? 'pineLake'),
+                              )),
                     ),
                   ),
                   const SizedBox(height: 14),

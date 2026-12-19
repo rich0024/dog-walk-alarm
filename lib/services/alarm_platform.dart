@@ -109,7 +109,7 @@ class AndroidAlarmPlatform implements AlarmPlatform {
 /// finishing the walk cancels the rest.
 class IosAlarmPlatform implements AlarmPlatform {
   IosAlarmPlatform([SharedPreferencesAsync? prefs])
-    : _prefs = prefs ?? SharedPreferencesAsync();
+      : _prefs = prefs ?? SharedPreferencesAsync();
 
   static const followUps = 15;
   static const followUpGap = Duration(minutes: 2);
@@ -134,9 +134,7 @@ class IosAlarmPlatform implements AlarmPlatform {
   }
 
   Future<void> _saveIds() => _prefs.setString(
-    _idsKey,
-    jsonEncode({for (final e in _ids.entries) '${e.key}': e.value}),
-  );
+      _idsKey, jsonEncode({for (final e in _ids.entries) '${e.key}': e.value}));
 
   @override
   Future<bool> requestPermissions() => _kit.requestAuthorization();
@@ -147,14 +145,12 @@ class IosAlarmPlatform implements AlarmPlatform {
     final ids = <String>[];
     for (var i = 0; i <= followUps; i++) {
       final when = at.add(followUpGap * i);
-      ids.add(
-        await _kit.scheduleOneShotAlarm(
-          timestamp: when.millisecondsSinceEpoch.toDouble(),
-          label: i == 0 ? 'Time for a walk!' : 'Still time for a walk!',
-          tintColor: '#D9824F',
-          soundPath: alarm.sound.iosAsset,
-        ),
-      );
+      ids.add(await _kit.scheduleOneShotAlarm(
+        timestamp: when.millisecondsSinceEpoch.toDouble(),
+        label: i == 0 ? 'Time for a walk!' : 'Still time for a walk!',
+        tintColor: '#D9824F',
+        soundPath: alarm.sound.iosAsset,
+      ));
     }
     _ids[alarm.id] = ids;
     await _saveIds();
@@ -207,8 +203,7 @@ class PreviewAlarmPlatform implements AlarmPlatform {
   Future<bool> requestPermissions() async => true;
 
   @override
-  Future<void> arm(AlarmConfig alarm, DateTime at) async =>
-      armed[alarm.id] = at;
+  Future<void> arm(AlarmConfig alarm, DateTime at) async => armed[alarm.id] = at;
 
   @override
   Future<void> disarm(int alarmId) async => armed.remove(alarmId);

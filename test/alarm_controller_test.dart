@@ -99,11 +99,8 @@ void main() {
     await c.refresh();
     await c.snooze();
 
-    final again = AlarmController(
-      store: store,
-      platform: platform,
-      clock: () => now,
-    );
+    final again =
+        AlarmController(store: store, platform: platform, clock: () => now);
     await again.load();
     expect(again.phase, RingPhase.snoozed);
     expect(again.session!.snoozesUsed, 1);

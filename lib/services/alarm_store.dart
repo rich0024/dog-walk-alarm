@@ -15,7 +15,7 @@ abstract interface class AlarmStore {
 /// Saves to the device with shared_preferences.
 class PrefsAlarmStore implements AlarmStore {
   PrefsAlarmStore([SharedPreferencesAsync? prefs])
-    : _prefs = prefs ?? SharedPreferencesAsync();
+      : _prefs = prefs ?? SharedPreferencesAsync();
 
   static const _alarmsKey = 'alarms.v1';
   static const _sessionKey = 'ringSession.v1';
@@ -35,9 +35,7 @@ class PrefsAlarmStore implements AlarmStore {
 
   @override
   Future<void> saveAlarms(List<AlarmConfig> alarms) => _prefs.setString(
-    _alarmsKey,
-    jsonEncode([for (final a in alarms) a.toJson()]),
-  );
+      _alarmsKey, jsonEncode([for (final a in alarms) a.toJson()]));
 
   @override
   Future<RingSession?> loadSession() async {

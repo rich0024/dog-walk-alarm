@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../game/stages.dart';
 import '../models/alarm_config.dart';
 import '../services/alarm_controller.dart';
-import '../game/stages.dart';
 import '../theme.dart';
 import '../widgets/dog_sprite.dart';
 import '../widgets/pill_button.dart';
@@ -25,18 +25,16 @@ class AlarmListScreen extends StatefulWidget {
 class _AlarmListScreenState extends State<AlarmListScreen> {
   late final Timer _minuteTimer;
 
-  Future<void> _walk() =>
-      Navigator.of(context)
-          .push(MaterialPageRoute<void>(builder: (_) => const WalksScreen()));
+  Future<void> _walk() => Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const WalksScreen()),
+      );
 
   @override
   void initState() {
     super.initState();
     // Keeps "Next alarm in ..." current.
-    _minuteTimer = Timer.periodic(
-      const Duration(seconds: 20),
-      (_) => setState(() {}),
-    );
+    _minuteTimer =
+        Timer.periodic(const Duration(seconds: 20), (_) => setState(() {}));
   }
 
   @override
@@ -77,22 +75,17 @@ class _AlarmListScreenState extends State<AlarmListScreen> {
                   ],
                 ),
                 const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Image.asset(
-                      'assets/images/ui/icons/icon_moon.png',
-                      width: 22,
-                      color: Palette.cream,
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      next == null
-                          ? 'No alarms on'
-                          : 'Next alarm in ${untilText(DateTime.now(), next)}',
-                      style: nunito(17, 600),
-                    ),
-                  ],
-                ),
+                Row(children: [
+                  Image.asset('assets/images/ui/icons/icon_moon.png',
+                      width: 22, color: Palette.cream),
+                  const SizedBox(width: 10),
+                  Text(
+                    next == null
+                        ? 'No alarms on'
+                        : 'Next alarm in ${untilText(DateTime.now(), next)}',
+                    style: nunito(17, 600),
+                  ),
+                ]),
                 const SizedBox(height: 18),
                 Expanded(
                   child: c.alarms.isEmpty
@@ -104,8 +97,7 @@ class _AlarmListScreenState extends State<AlarmListScreen> {
                           padding: EdgeInsets.zero,
                           shrinkWrap: true,
                           itemCount: c.alarms.length,
-                          separatorBuilder: (_, _) =>
-                              const SizedBox(height: 12),
+                          separatorBuilder: (_, _) => const SizedBox(height: 12),
                           itemBuilder: (_, i) => _AlarmCard(
                             alarm: c.alarms[i],
                             onTap: () => _edit(c.alarms[i]),
@@ -136,11 +128,8 @@ class _AlarmListScreenState extends State<AlarmListScreen> {
 }
 
 class _RoundIconButton extends StatelessWidget {
-  const _RoundIconButton({
-    required this.icon,
-    required this.onPressed,
-    required this.tooltip,
-  });
+  const _RoundIconButton(
+      {required this.icon, required this.onPressed, required this.tooltip});
 
   final String icon;
   final String tooltip;
@@ -153,18 +142,14 @@ class _RoundIconButton extends StatelessWidget {
       child: Material(
         color: Palette.orange,
         shape: const CircleBorder(
-          side: BorderSide(color: Palette.cream, width: 2),
-        ),
+            side: BorderSide(color: Palette.cream, width: 2)),
         child: InkWell(
           customBorder: const CircleBorder(),
           onTap: onPressed,
           child: Padding(
             padding: const EdgeInsets.all(12),
-            child: Image.asset(
-              'assets/images/ui/icons/$icon.png',
-              width: 26,
-              color: Palette.cream,
-            ),
+            child: Image.asset('assets/images/ui/icons/$icon.png',
+                width: 26, color: Palette.cream),
           ),
         ),
       ),
@@ -173,11 +158,8 @@ class _RoundIconButton extends StatelessWidget {
 }
 
 class _AlarmCard extends StatelessWidget {
-  const _AlarmCard({
-    required this.alarm,
-    required this.onTap,
-    required this.onToggle,
-  });
+  const _AlarmCard(
+      {required this.alarm, required this.onTap, required this.onToggle});
 
   final AlarmConfig alarm;
   final VoidCallback onTap;
@@ -205,26 +187,17 @@ class _AlarmCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text.rich(
+                      Text.rich(TextSpan(children: [
                         TextSpan(
-                          children: [
-                            TextSpan(
-                              text:
-                                  '${hour12(alarm.hour)}:${two(alarm.minute)}',
-                              style: nunito(40, 800),
-                            ),
-                            TextSpan(
-                              text: ' ${amPm(alarm.hour)}',
-                              style: nunito(18, 700),
-                            ),
-                          ],
-                        ),
-                      ),
+                            text: '${hour12(alarm.hour)}:${two(alarm.minute)}',
+                            style: nunito(40, 800)),
+                        TextSpan(
+                            text: ' ${amPm(alarm.hour)}',
+                            style: nunito(18, 700)),
+                      ])),
                       const SizedBox(height: 2),
-                      Text(
-                        '${daysSummary(alarm)}  ·  ${walkLabel(alarm.walk)}',
-                        style: nunito(14, 600, color: Palette.muted),
-                      ),
+                      Text('${daysSummary(alarm)}  ·  ${walkLabel(alarm.walk)}',
+                          style: nunito(14, 600, color: Palette.muted)),
                     ],
                   ),
                 ),
@@ -256,11 +229,9 @@ class _EmptyHint extends StatelessWidget {
         children: [
           Text('No alarms yet', style: nunito(22, 800)),
           const SizedBox(height: 6),
-          Text(
-            'Set one, and walk the dog 10 m to turn it off.',
-            textAlign: TextAlign.center,
-            style: nunito(15, 600, color: Palette.muted),
-          ),
+          Text('Set one, and walk the dog 10 m to turn it off.',
+              textAlign: TextAlign.center,
+              style: nunito(15, 600, color: Palette.muted)),
           const SizedBox(height: 16),
           PillLike(onTap: onAdd),
         ],
@@ -276,14 +247,13 @@ class PillLike extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => FilledButton(
-    onPressed: onTap,
-    style: FilledButton.styleFrom(
-      backgroundColor: Palette.orange,
-      foregroundColor: Palette.cream,
-      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
-    ),
-    child: Text('Add an alarm', style: nunito(17, 800)),
-  );
+        onPressed: onTap,
+        style: FilledButton.styleFrom(
+            backgroundColor: Palette.orange,
+            foregroundColor: Palette.cream,
+            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14)),
+        child: Text('Add an alarm', style: nunito(17, 800)),
+      );
 }
 
 /// "Pine Lake Trail walk" or "Random walk", for an alarm's walk setting.

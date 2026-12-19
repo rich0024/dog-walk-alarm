@@ -37,13 +37,10 @@ ThemeData buildTheme() {
   );
   return base.copyWith(
     switchTheme: SwitchThemeData(
-      thumbColor: WidgetStateProperty.resolveWith(
-        (s) => s.contains(WidgetState.selected) ? Palette.cream : Palette.cream,
-      ),
-      trackColor: WidgetStateProperty.resolveWith(
-        (s) =>
-            s.contains(WidgetState.selected) ? Palette.orange : Palette.taupe,
-      ),
+      thumbColor: WidgetStateProperty.resolveWith((s) =>
+          s.contains(WidgetState.selected) ? Palette.cream : Palette.cream),
+      trackColor: WidgetStateProperty.resolveWith((s) =>
+          s.contains(WidgetState.selected) ? Palette.orange : Palette.taupe),
       trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
     ),
   );

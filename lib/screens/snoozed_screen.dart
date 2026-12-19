@@ -64,10 +64,8 @@ class _SnoozedScreenState extends State<SnoozedScreen> {
                   ),
                   if (s != null) ...[
                     const SizedBox(height: 6),
-                    Text(
-                      'Rings again at ${clock(s.ringAt)}',
-                      style: nunito(19, 600, color: Palette.muted),
-                    ),
+                    Text('Rings again at ${clock(s.ringAt)}',
+                        style: nunito(19, 600, color: Palette.muted)),
                   ],
                   const SizedBox(height: 34),
                   PillButton(

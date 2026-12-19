@@ -16,12 +16,10 @@ Future<void> main() async {
   if (!kIsWeb) {
     // Let the in-app alarm tone and game sounds play with the ring/silent
     // switch on, and mix the game sounds with the ringing alarm.
-    await AudioPlayer.global.setAudioContext(
-      AudioContextConfig(
-        respectSilence: false,
-        focus: AudioContextConfigFocus.mixWithOthers,
-      ).build(),
-    );
+    await AudioPlayer.global.setAudioContext(AudioContextConfig(
+      respectSilence: false,
+      focus: AudioContextConfigFocus.mixWithOthers,
+    ).build());
   }
 
   final controller = AlarmController(
