@@ -68,31 +68,52 @@ const _outfit = {
 
 /// The places the dog can walk. Each has three stages.
 enum Scene {
-  pineLake('Pine Lake Trail', ready: true),
+  pineLake(
+    'Pine Lake Trail',
+    ready: true,
+    extras: ['mushroom', 'tall_rock', 'raft', 'lily_pad'],
+  ),
   harvestOrchard(
     'Harvest Orchard',
     ready: true,
     music: 'music_orchard_loop',
-    art: _reskin,
+    art: {
+      ..._reskin,
+      'obstacles/hay_bale.png',
+      'obstacles/plank.png',
+      'obstacles/stone_wall.png',
+      'obstacles/apple_crate.png',
+    },
+    extras: ['hay_bale', 'plank', 'stone_wall', 'apple_crate'],
   ),
   christmasTown(
     'Christmas Town',
     ready: true,
     music: 'music_christmas_loop',
-    art: {..._reskin, ..._outfit},
+    art: {..._reskin, ..._outfit, 'obstacles/sled.png'},
+    extras: ['sled'],
   ),
   cottageGarden(
     'Cottage Garden',
     ready: true,
     music: 'music_garden_loop',
-    art: _garden,
+    art: {
+      ..._garden,
+      'obstacles/duck_a.png',
+      'obstacles/duck_b.png',
+      'obstacles/duckling_a.png',
+      'obstacles/duckling_b.png',
+      'obstacles/sprinkler.png',
+    },
+    extras: ['duck_a', 'duck_b', 'duckling_a', 'duckling_b', 'sprinkler'],
   ),
   lighthouseCove(
     'Lighthouse Cove',
     ready: true,
     music: 'music_cove_loop',
-    art: {..._reskin, 'obstacles/clam.png'},
+    art: {..._reskin, 'obstacles/clam.png', 'obstacles/pool_float.png'},
     squirts: true,
+    extras: ['pool_float'],
   );
 
   const Scene(
@@ -101,6 +122,7 @@ enum Scene {
     this.music = 'music_game_loop',
     this.art = const {},
     this.squirts = false,
+    this.extras = const [],
   });
 
   final String label;
@@ -119,6 +141,19 @@ enum Scene {
   /// Whether the timed water comes up out of the ground (clams) instead of
   /// dripping down from above.
   final bool squirts;
+
+  /// Obstacle images only this scene uses (in obstacles/, without .png),
+  /// for the obstacles only its stages have.
+  final List<String> extras;
+
+  /// What floats in this scene's hop chain.
+  String get floater => switch (this) {
+    pineLake => 'lily_pad',
+    harvestOrchard => 'apple_crate',
+    christmasTown => 'sled',
+    cottageGarden => 'lily_pad',
+    lighthouseCove => 'pool_float',
+  };
 
   /// Where image [rel] comes from in this scene.
   String image(String rel) => art.contains(rel) ? 'scenes/$name/$rel' : rel;
@@ -201,6 +236,9 @@ class Stage {
           Section.drips || Section.groundhog => 3,
           Section.frogs || Section.pinecones => 1.5,
           Section.stones || Section.stumps => 2,
+          Section.ducks || Section.hops || Section.raft => 3,
+          Section.sprinkler || Section.seesaw => 2,
+          Section.mushroom => 1,
         };
       }
     }
@@ -222,7 +260,7 @@ class Stage {
           PuddleHop(size, Course.startX + m * Course.ppm),
       ];
     }
-    final stretches = Stretches(_seed);
+    final stretches = Stretches(_seed, scene);
     final out = <Obstacle>[];
     // A little flat path first, to get going.
     var x = Course.startX + 3 * Course.ppm;
@@ -276,7 +314,7 @@ class Stage {
         _Stretch(Section.pinecones, 0),
         _Puddle(PuddleSize.medium),
         _Stretch(Section.drips, 0),
-        _Puddle(PuddleSize.small),
+        _Stretch(Section.mushroom, 0),
         _Stretch(Section.pinecones, 1),
         _Puddle(PuddleSize.large),
         _Stretch(Section.drips, 1),
@@ -289,16 +327,17 @@ class Stage {
         _Puddle(PuddleSize.medium),
         _Stretch(Section.drips, 2),
         _Stretch(Section.frogs, 2),
-        _Puddle(PuddleSize.large),
+        _Stretch(Section.mushroom, 2),
         _Stretch(Section.stones, 2),
         _Stretch(Section.groundhog, 2),
+        _Stretch(Section.raft, 2),
         _Stretch(Section.stumps, 3),
         _Puddle(PuddleSize.medium),
         _Stretch(Section.pinecones, 4),
+        _Stretch(Section.hops, 3),
         _Stretch(Section.frogs, 4),
         _Stretch(Section.drips, 4),
         _Puddle(PuddleSize.large),
-        _Stretch(Section.stones, 4),
         _Stretch(Section.groundhog, 4),
         _Stretch(Section.stumps, 4),
       ], 23),
@@ -326,14 +365,15 @@ class Stage {
         _Puddle(PuddleSize.large),
         _Stretch(Section.groundhog, 2),
         _Stretch(Section.stumps, 3),
-        _Stretch(Section.stones, 2),
+        _Stretch(Section.seesaw, 2),
+        _Stretch(Section.hops, 2),
         _Puddle(PuddleSize.medium),
         _Stretch(Section.frogs, 4),
         _Stretch(Section.drips, 4),
         _Stretch(Section.pinecones, 4),
         _Puddle(PuddleSize.large),
         _Stretch(Section.groundhog, 4),
-        _Stretch(Section.stones, 4),
+        _Stretch(Section.seesaw, 4),
         _Stretch(Section.stumps, 4),
       ], 37),
     ],
@@ -360,7 +400,7 @@ class Stage {
         _Puddle(PuddleSize.large),
         _Stretch(Section.groundhog, 2),
         _Stretch(Section.pinecones, 3),
-        _Stretch(Section.stones, 2),
+        _Stretch(Section.hops, 2),
         _Puddle(PuddleSize.medium),
         _Stretch(Section.drips, 4),
         _Stretch(Section.frogs, 4),
@@ -381,7 +421,7 @@ class Stage {
         _Puddle(PuddleSize.medium),
         _Stretch(Section.pinecones, 1),
         _Puddle(PuddleSize.small),
-        _Stretch(Section.drips, 1),
+        _Stretch(Section.sprinkler, 0),
         _Puddle(PuddleSize.large),
         _Stretch(Section.drips, 2),
         _Puddle(PuddleSize.medium),
@@ -389,8 +429,8 @@ class Stage {
       Stage._(Scene.cottageGarden, StageKind.hard, const [
         _Stretch(Section.groundhog, 2),
         _Puddle(PuddleSize.medium),
-        _Stretch(Section.stones, 2),
-        _Stretch(Section.drips, 3),
+        _Stretch(Section.ducks, 2),
+        _Stretch(Section.sprinkler, 3),
         _Puddle(PuddleSize.large),
         _Stretch(Section.frogs, 2),
         _Stretch(Section.stumps, 3),
@@ -398,7 +438,7 @@ class Stage {
         _Puddle(PuddleSize.medium),
         _Stretch(Section.groundhog, 4),
         _Stretch(Section.drips, 4),
-        _Stretch(Section.stones, 4),
+        _Stretch(Section.ducks, 4),
         _Puddle(PuddleSize.large),
         _Stretch(Section.frogs, 4),
         _Stretch(Section.pinecones, 4),
@@ -433,7 +473,7 @@ class Stage {
         _Puddle(PuddleSize.medium),
         _Stretch(Section.frogs, 4),
         _Stretch(Section.pinecones, 4),
-        _Stretch(Section.stones, 4),
+        _Stretch(Section.hops, 4),
         _Puddle(PuddleSize.large),
         _Stretch(Section.drips, 4),
         _Stretch(Section.stumps, 4),

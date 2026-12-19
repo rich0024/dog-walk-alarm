@@ -1,16 +1,34 @@
 import 'dart:math' as math;
 
 import 'obstacles.dart';
+import 'stages.dart';
 
-/// The kinds of obstacle stretch.
-enum Section { pinecones, drips, frogs, stones, groundhog, stumps }
+/// The kinds of obstacle stretch. The last six each belong to the scenes
+/// whose art has them (see [Scene.extras]).
+enum Section {
+  pinecones,
+  drips,
+  frogs,
+  stones,
+  groundhog,
+  stumps,
+  mushroom,
+  sprinkler,
+  ducks,
+  seesaw,
+  raft,
+  hops,
+}
 
 /// Builds obstacle stretches tuned for a difficulty level, 0 (gentle) to
 /// [maxLevel]. Stage layouts pick the kinds and levels; the seed only
 /// varies small details such as stump sizes and stone gaps, and is fixed
 /// per stage so every attempt at a stage is the same.
 class Stretches {
-  Stretches(int seed) : _rng = math.Random(seed);
+  Stretches(int seed, [this.scene = Scene.pineLake]) : _rng = math.Random(seed);
+
+  /// Whose art the floating tops use.
+  final Scene scene;
 
   static const int maxLevel = 8;
 
@@ -75,6 +93,53 @@ class Stretches {
           x,
           stumps: sizes,
           gaps: [for (var i = 1; i < n; i++) _between(lo, hi)],
+        );
+      case Section.mushroom:
+        return BounceMushroom(x, pond: math.min(420.0, 300 + 15 * l));
+      case Section.sprinkler:
+        return Sprinkler(x, period: math.max(3.2, 5.2 - 0.25 * l));
+      case Section.ducks:
+        final two = level >= 3;
+        return DuckCrossing(
+          x,
+          stragglers: two ? 2 : 1,
+          cycle: two ? 8.6 : math.max(6.2, 7.0 - 0.15 * l),
+        );
+      case Section.seesaw:
+        return HaySeesaw(x, creak: math.max(0.3, 0.7 - 0.05 * l));
+      case Section.raft:
+        const span = 1100.0, w = 260.0;
+        return FloatingHops(
+          x,
+          span: span,
+          image: 'raft',
+          tops: [
+            Drifter(
+              span / 2,
+              width: w,
+              drift: span / 2 - w / 2 - 50,
+              period: math.max(5.0, 7.0 - 0.3 * l),
+              phase: 0.75,
+              bob: 3,
+            ),
+          ],
+        );
+      case Section.hops:
+        final n = level >= 3 ? 3 : 2;
+        return FloatingHops(
+          x,
+          span: 300 + (n - 1) * 480 + 300,
+          image: scene.floater,
+          tops: [
+            for (var i = 0; i < n; i++)
+              Drifter(
+                300.0 + i * 480,
+                width: 210,
+                drift: 110,
+                period: _between(3.6, 5.0) * (1 - 0.03 * l),
+                phase: _rng.nextDouble(),
+              ),
+          ],
         );
     }
   }

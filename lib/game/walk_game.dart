@@ -302,8 +302,14 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
     super.update(dt);
     if (!isLoaded || !dog.isLoaded) return;
     final playing = status.value == WalkStatus.playing;
+    // A dog standing on a raft or a tipping plank moves with it.
+    final riding = playing && dog.grounded ? _floorUnder() : null;
     for (final o in _obstacles) {
       if (playing || o is! PuddleHop) o.update(dt, dog);
+    }
+    if (riding != null && status.value == WalkStatus.playing) {
+      dog.position.x += riding.dx;
+      dog.position.y = riding.topAt(dog.position.x);
     }
     switch (status.value) {
       case WalkStatus.playing:
@@ -348,9 +354,28 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
 
     if (!d.grounded) {
       final before = d.position.x;
-      final landed = d.updateAir(dt, landAt: _landAt);
+      // Walls first, so a dog stopped by the side of something lands on
+      // whatever it was stopped above.
+      final landed = d.updateAir(
+        dt,
+        landAt: (_, prevY, y) {
+          _airWalls(before);
+          return _landAt(d.position.x, prevY, y);
+        },
+      );
       _airWalls(before);
       if (landed) {
+        final under = _floorUnder();
+        if (under != null && under.spring > 0) {
+          // A bouncy top sends the dog straight back up, high.
+          under.bounced = true;
+          _play('sfx_jump_big', volume: 0.7);
+          // It springs from the middle of the cap, so every bounce is the
+          // same.
+          d.position.x = (under.left + under.right) / 2;
+          d.launch(up: under.spring, forward: d.facing * 360, big: true);
+          return;
+        }
         _play('sfx_land', volume: 0.6);
         _dust();
         d.state = DogState.idle;
@@ -414,11 +439,21 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
     }
   }
 
+  /// The floor the paws are standing on, if any.
+  Floor? _floorUnder() {
+    final x = dog.position.x, y = dog.position.y;
+    for (final f in _floors) {
+      if (f.holds(x) && (f.topAt(x) - y).abs() < 3) return f;
+    }
+    return null;
+  }
+
   /// The highest surface under [x] that the paws at [feetY] can stand on.
   double _supportAt(double x, double feetY) {
     var y = Course.groundY;
     for (final f in _floors) {
-      if (f.holds(x) && f.top >= feetY - 30 && f.top < y) y = f.top;
+      final t = f.topAt(x);
+      if (f.holds(x) && t >= feetY - 30 && t < y) y = t;
     }
     return y;
   }
@@ -427,8 +462,10 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
   double? _landAt(double x, double prevY, double y) {
     double? land;
     for (final f in _floors) {
-      if (f.holds(x) && prevY <= f.top + 1 && y >= f.top) {
-        if (land == null || f.top < land) land = f.top;
+      final t = f.topAt(x);
+      // A floor rising into the paws still catches them.
+      if (f.holds(x) && prevY <= t + 1 + math.max(0, -f.dy) && y >= t) {
+        if (land == null || t < land) land = t;
       }
     }
     return land ?? (y >= Course.groundY ? Course.groundY : null);
@@ -441,10 +478,13 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
     var nx = d.position.x + dx;
     const paw = Course.pawHalfWidth;
     for (final f in _floors) {
-      if (f.top >= y - 30) continue;
-      if (dx > 0 && d.position.x + paw <= f.left && nx + paw > f.left) {
+      if (dx > 0 &&
+          f.topAt(f.left) < y - 30 &&
+          d.position.x + paw <= f.left &&
+          nx + paw > f.left) {
         nx = f.left - paw;
       } else if (dx < 0 &&
+          f.topAt(f.right) < y - 30 &&
           d.position.x - paw >= f.right &&
           nx - paw < f.right) {
         nx = f.right + paw;
@@ -454,7 +494,9 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
     if (blocked != null) nx = blocked;
     d.position.x = nx;
     final under = _supportAt(nx, y);
-    if (under > y + 2) {
+    // Walking down a tilted plank follows it rather than falling.
+    final slopeDown = under < Course.groundY && under <= y + 26;
+    if (under > y + 2 && !slopeDown) {
       d.fall(dx.sign * Course.walkSpeed * 0.7);
     } else {
       d.position.y = under;
@@ -467,11 +509,14 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
     final d = dog;
     const paw = Course.pawHalfWidth;
     for (final f in _floors) {
-      if (d.position.y <= f.top + 6) continue;
-      if (before + paw <= f.left && d.position.x + paw > f.left) {
+      if (before + paw <= f.left &&
+          d.position.y > f.topAt(f.left) + 6 &&
+          d.position.x + paw > f.left) {
         d.position.x = f.left - paw;
         d.stopX();
-      } else if (before - paw >= f.right && d.position.x - paw < f.right) {
+      } else if (before - paw >= f.right &&
+          d.position.y > f.topAt(f.right) + 6 &&
+          d.position.x - paw < f.right) {
         d.position.x = f.right + paw;
         d.stopX();
       }
@@ -548,7 +593,7 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
               ),
             );
         _play('sfx_splash');
-      case Oops.spooked:
+      case Oops.spooked || Oops.ducks:
         dog.showPose('dog_sad');
       case Oops.pinecone:
         _play('sfx_land', volume: 0.7);

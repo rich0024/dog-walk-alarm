@@ -9,6 +9,8 @@ import 'stages.dart';
 import 'dog.dart';
 import 'scenery.dart';
 
+part 'obstacles_more.dart';
+
 /// How a walk can end early. Nobody is ever hurt: the dog gets wet paws,
 /// feels bad about startling the groundhog, or sits down after a bump.
 enum Oops {
@@ -23,19 +25,52 @@ enum Oops {
 
   /// The frog landed on the dog.
   frog,
+
+  /// Got in the way of the duck family crossing.
+  ducks,
 }
 
-/// A flat top the dog can stand on, such as a stump or a stepping stone.
+/// A top the dog can stand on, such as a stump, a stepping stone, a raft
+/// or a tipping plank. Moving floors set [dx] and [dy] each frame, so the
+/// dog standing on one moves with it.
 class Floor {
-  const Floor(this.left, this.right, this.top);
+  Floor(this.left, this.right, this.top, {this.slope = 0, this.spring = 0});
 
-  final double left;
-  final double right;
+  double left;
+  double right;
 
-  /// World y of the surface (smaller is higher).
-  final double top;
+  /// World y of the surface at [left] (smaller is higher).
+  double top;
+
+  /// Change in y per pixel to the right, for a tilted plank.
+  double slope;
+
+  /// Upward speed a landing dog is bounced back up with; 0 for none.
+  final double spring;
+
+  /// How far the floor moved in the last frame.
+  double dx = 0, dy = 0;
+
+  /// Set by the walk when the dog bounces off it, for the obstacle to
+  /// play a squash.
+  bool bounced = false;
 
   bool holds(double x) => x >= left - 6 && x <= right + 6;
+
+  /// World y of the surface at [x].
+  double topAt(double x) => top + slope * (x.clamp(left, right) - left);
+
+  /// Puts the floor somewhere new, remembering how far it moved.
+  void moveTo(double l, double t, {double? width, double? slope}) {
+    final w = width ?? right - left;
+    dx = l - left;
+    final before = topAt(l + w / 2 - dx);
+    left = l;
+    right = l + w;
+    top = t;
+    if (slope != null) this.slope = slope;
+    dy = topAt(l + w / 2) - before;
+  }
 }
 
 /// Images every obstacle needs, loaded once per walk.
@@ -73,6 +108,8 @@ class ObstacleKit {
       Flame.images.load('ui/icons/icon_paw.png'),
       if (Scene.current.squirts)
         Flame.images.load(Scene.current.image('obstacles/clam.png')),
+      for (final f in Scene.current.extras)
+        Flame.images.load(Scene.current.image('obstacles/$f.png')),
     ]);
     return ObstacleKit._(ripple);
   }

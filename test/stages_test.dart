@@ -119,19 +119,85 @@ void main() {
     });
   }
 
+  test(
+    'the mushroom is the only way up the rock, and the pond is clearable',
+    () {
+      const g = Course.gravity;
+      final maxUp = Course.bigJumpUpMin + Course.bigJumpUpExtra;
+      expect(maxUp * maxUp / (2 * g), lessThan(BounceMushroom.rockRise));
+      final m = BounceMushroom(0, pond: 420);
+      // The bounce lands on the rock.
+      final land = reach(
+        BounceMushroom.bounceUp,
+        360,
+        rise: BounceMushroom.rockRise - BounceMushroom.capRise,
+      );
+      expect(m.mushX + land, greaterThan(m.rockLeft + paw));
+      expect(m.mushX + land, lessThan(m.rockRight));
+      // A small jump off the edge clears the widest pond.
+      final hop = reach(
+        Course.smallJumpUp,
+        Course.smallJumpForward,
+        rise: -BounceMushroom.rockRise,
+      );
+      expect(hop, greaterThan(420 + paw + 30));
+    },
+  );
+
+  test('the seesaw wall needs the plank, and the plank reaches it', () {
+    final s = HaySeesaw(0, creak: 0.5);
+    // From the bank, even the biggest jump falls short of the wall.
+    expect(
+      bigReach(1, rise: HaySeesaw.wallRise),
+      lessThan(s.wallLeft - s.bankX),
+    );
+    // From the tipped-down end, a big jump makes it.
+    final end = s.wallLeft - HaySeesaw.wallGap;
+    expect(
+      bigJumpLands(
+        (end - 120, end),
+        (s.wallLeft + paw, s.wallLeft + HaySeesaw.wallWidth),
+        rise: HaySeesaw.wallRise - HaySeesaw.thickness,
+      ),
+      isTrue,
+    );
+  });
+
+  test('floating tops come within a jump of each other', () {
+    for (final stage in Stage.all) {
+      for (final o in stage.build().whereType<FloatingHops>()) {
+        var prevRight = o.nearBank;
+        for (final d in o.tops) {
+          final nearest = o.nearBank + d.base - d.drift - d.width / 2;
+          expect(nearest - prevRight, lessThan(bigReach(1) - 80));
+          prevRight = o.nearBank + d.base - d.drift + d.width / 2;
+        }
+        final last = o.tops.last;
+        expect(
+          o.farBank - (o.nearBank + last.base + last.drift + last.width / 2),
+          lessThan(bigReach(1) - 80),
+        );
+      }
+    }
+  });
+
   test('easy stages have only jump-over obstacles', () {
     for (final scene in Scene.playable) {
       final easy = Stage.of(scene)[1].build();
       expect(
         easy.every(
-          (o) => o is PuddleHop || o is PineconeRoll || o is DripLedge,
+          (o) =>
+              o is PuddleHop ||
+              o is PineconeRoll ||
+              o is DripLedge ||
+              o is BounceMushroom ||
+              o is Sprinkler,
         ),
         isTrue,
         reason: scene.name,
       );
     }
   });
-
 
   test('alarm walks use the chosen scene, or a ready one for random', () {
     expect(Stage.forAlarm('pineLake').kind, StageKind.alarm);
