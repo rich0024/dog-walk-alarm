@@ -91,7 +91,8 @@ enum Scene {
     'Lighthouse Cove',
     ready: true,
     music: 'music_cove_loop',
-    art: _reskin,
+    art: {..._reskin, 'obstacles/clam.png'},
+    squirts: true,
   );
 
   const Scene(
@@ -99,6 +100,7 @@ enum Scene {
     this.ready = false,
     this.music = 'music_game_loop',
     this.art = const {},
+    this.squirts = false,
   });
 
   final String label;
@@ -113,6 +115,10 @@ enum Scene {
   /// The rest are shared with Pine Lake. Its own copies live under
   /// `assets/images/scenes/<scene name>/`.
   final Set<String> art;
+
+  /// Whether the timed water comes up out of the ground (clams) instead of
+  /// dripping down from above.
+  final bool squirts;
 
   /// Where image [rel] comes from in this scene.
   String image(String rel) => art.contains(rel) ? 'scenes/$name/$rel' : rel;

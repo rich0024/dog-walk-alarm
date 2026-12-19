@@ -71,6 +71,8 @@ class ObstacleKit {
       for (final p in PuddleSize.values)
         Flame.images.load(Scene.current.image('props/${p.file}')),
       Flame.images.load('ui/icons/icon_paw.png'),
+      if (Scene.current.squirts)
+        Flame.images.load(Scene.current.image('obstacles/clam.png')),
     ]);
     return ObstacleKit._(ripple);
   }
@@ -232,8 +234,25 @@ class DripLedge extends Obstacle {
 
   double get _ceilingY => Course.groundY - height + ceiling;
 
+  /// Clams in the sand squirting up, in scenes that have them.
+  Image? _clam;
+
   @override
   void build(ObstacleKit kit) {
+    if (Scene.current.squirts) {
+      // rock_ledge is a low patch of wet sand in these scenes.
+      _clam = kit.image('clam');
+      parts
+        ..add(
+          Prop(
+            kit.image('rock_ledge'),
+            Vector2(startX + width / 2, Course.groundY + 14),
+            priority: 6,
+          ),
+        )
+        ..add(Painter(_paintSquirts, priority: 25));
+      return;
+    }
     parts
       ..add(Painter(_paintWater, priority: 25))
       ..add(
@@ -243,6 +262,56 @@ class DripLedge extends Obstacle {
           priority: 40,
         ),
       );
+  }
+
+  /// Jets reach well above a jump, so the only way past is to wait.
+  static const jetHeight = 460.0;
+
+  void _paintSquirts(Canvas canvas) {
+    final clam = _clam!;
+    final bottom = Course.groundY - 22, top = Course.groundY - jetHeight;
+    for (var i = 0; i < columns; i++) {
+      final x = columnX(i), p = _phase(i), on = p * period;
+      if (p <= onShare) {
+        // Rising: the jet shoots up, then plays at the top.
+        final reach = (on / fallTime).clamp(0.0, 1.0);
+        final y0 = bottom - (bottom - top) * reach;
+        canvas
+          ..drawRRect(
+            RRect.fromLTRBR(x - 11, y0, x + 11, bottom, const Radius.circular(11)),
+            _water,
+          )
+          ..drawRRect(
+            RRect.fromLTRBR(x - 3, y0 + 6, x + 3, bottom, const Radius.circular(3)),
+            _bead,
+          );
+        if (reach >= 1) {
+          for (var k = 0; k < 3; k++) {
+            final a = on * 9 + k * 2.1;
+            canvas.drawCircle(
+              Offset(x + 16 * math.sin(a), y0 + 8 + 10 * math.cos(a)),
+              8,
+              _bead,
+            );
+          }
+        }
+      } else {
+        // Settling: the jet sinks back, then bubbles at the clam warn
+        // that the next squirt is coming.
+        final off = (p - onShare) * period;
+        if (off < fallTime) {
+          final y0 = top + (bottom - top) * (off / fallTime);
+          canvas.drawRRect(
+            RRect.fromLTRBR(x - 9, y0, x + 9, bottom, const Radius.circular(9)),
+            _water,
+          );
+        }
+        final toNext = (1 - p) * period;
+        final r = 3 + 6 * (1 - (toNext / 0.6).clamp(0.0, 1.0));
+        canvas.drawCircle(Offset(x, bottom - 6 - r), r, _bead);
+      }
+      _drawImage(canvas, clam, x, Course.groundY + 6);
+    }
   }
 
   @override
