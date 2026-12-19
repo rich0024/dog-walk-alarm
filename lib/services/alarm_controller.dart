@@ -133,6 +133,7 @@ class AlarmController extends ChangeNotifier {
     Set<int> weekdays = const {},
     int snoozeMinutes = 8,
     AlarmSound sound = AlarmSound.gentle,
+    String walk = 'pineLake',
   }) => _serial(() async {
     final alarm = AlarmConfig(
       id: _nextId(),
@@ -140,6 +141,7 @@ class AlarmController extends ChangeNotifier {
       minute: minute,
       weekdays: weekdays,
       snoozeMinutes: snoozeMinutes,
+      walk: walk,
       sound: sound,
     );
     _alarms = [..._alarms, alarm]..sort(_byTime);

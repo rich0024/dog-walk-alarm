@@ -8,19 +8,19 @@ import 'package:flutter/services.dart';
 /// tool/import_assets.py).
 class AnimInfo {
   AnimInfo.fromJson(Map<String, dynamic> j)
-      : image = j['image'] as String,
-        frameW = (j['frameW'] as num).toDouble(),
-        frameH = (j['frameH'] as num).toDouble(),
-        baseline = (j['baseline'] as num).toDouble(),
-        loop = j['loop'] as bool,
-        frames = [
-          for (final f in j['frames'] as List)
-            (
-              x: (f['x'] as num).toDouble(),
-              y: (f['y'] as num).toDouble(),
-              seconds: (f['ms'] as num) / 1000.0,
-            ),
-        ];
+    : image = j['image'] as String,
+      frameW = (j['frameW'] as num).toDouble(),
+      frameH = (j['frameH'] as num).toDouble(),
+      baseline = (j['baseline'] as num).toDouble(),
+      loop = j['loop'] as bool,
+      frames = [
+        for (final f in j['frames'] as List)
+          (
+            x: (f['x'] as num).toDouble(),
+            y: (f['y'] as num).toDouble(),
+            seconds: (f['ms'] as num) / 1000.0,
+          ),
+      ];
 
   final String image;
   final double frameW;

@@ -32,7 +32,9 @@ void main() {
       final gap = (m1 - m0) * Course.ppm - a.width / 2 - b.width / 2;
       expect(gap, greaterThan(100), reason: 'between puddle ${i - 1} and $i');
     }
-    expect(list.last.$1 * Course.ppm + list.last.$2.width / 2,
-        lessThan(Course.meters * Course.ppm - 100));
+    expect(
+      list.last.$1 * Course.ppm + list.last.$2.width / 2,
+      lessThan(Course.meters * Course.ppm - 100),
+    );
   });
 }

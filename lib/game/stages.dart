@@ -1,0 +1,199 @@
+import 'dart:math' as math;
+
+import 'course.dart';
+import 'obstacles.dart';
+import 'stretches.dart';
+
+/// The places the dog can walk. Each has three stages.
+enum Scene {
+  pineLake('Pine Lake Trail', ready: true),
+  harvestOrchard('Harvest Orchard'),
+  christmasTown('Christmas Town'),
+  cottageGarden('Cottage Garden'),
+  lighthouseCove('Lighthouse Cove');
+
+  const Scene(this.label, {this.ready = false});
+
+  final String label;
+
+  /// Whether its art and stages are in the app yet.
+  final bool ready;
+
+  static Iterable<Scene> get playable => values.where((s) => s.ready);
+
+  static Scene byName(String? name) => values.firstWhere(
+    (s) => s.name == name && s.ready,
+    orElse: () => pineLake,
+  );
+}
+
+/// The three stages every scene has.
+enum StageKind {
+  alarm('Alarm walk', 'The quick 10 m walk that alarms use.'),
+  easy('Easy walk', 'Simple hops over things on the path.'),
+  hard('Hard walk', 'Every obstacle in this place.');
+
+  const StageKind(this.label, this.blurb);
+
+  final String label;
+  final String blurb;
+}
+
+/// One step of a stage layout: a puddle, or a stretch at a level.
+sealed class _Step {
+  const _Step();
+}
+
+class _Puddle extends _Step {
+  const _Puddle(this.size);
+  final PuddleSize size;
+}
+
+class _Stretch extends _Step {
+  const _Stretch(this.kind, this.level);
+  final Section kind;
+  final int level;
+}
+
+/// A fixed walk with a finish lantern and a best time.
+class Stage {
+  Stage._(this.scene, this.kind, this._steps, this._seed) {
+    final last = build().lastOrNull;
+    final end = last == null ? Course.startX : last.endX + 500;
+    metres = kind == StageKind.alarm
+        ? Course.meters
+        : (((end - Course.startX) / Course.ppm) / 5).ceil() * 5.0;
+  }
+
+  final Scene scene;
+  final StageKind kind;
+  final List<_Step> _steps;
+  final int _seed;
+
+  /// Length, in metres. The alarm stage is always 10 m.
+  late final double metres;
+
+  String get id => '${scene.name}_${kind.name}';
+  int get number => kind.index + 1;
+  double get finishX => Course.startX + metres * Course.ppm;
+
+  /// Seconds to just walk the length without stopping.
+  double get _walkTime => metres * Course.ppm / Course.walkSpeed;
+
+  /// Under this time earns 3 stars; under [parTime] earns 2. Finishing
+  /// at all earns 1. Waits for drips and the groundhog are allowed for.
+  double get tightTime => (_walkTime * 1.3 + _waits * 0.6).ceilToDouble();
+  double get parTime => (_walkTime * 1.9 + _waits * 1.2).ceilToDouble();
+
+  double get _waits {
+    var s = 0.0;
+    for (final step in _steps) {
+      if (step is _Stretch) {
+        s += switch (step.kind) {
+          Section.drips || Section.groundhog => 3,
+          Section.frogs || Section.pinecones => 1.5,
+          Section.stones || Section.stumps => 2,
+        };
+      }
+    }
+    return s;
+  }
+
+  int starsFor(double seconds) => seconds <= tightTime
+      ? 3
+      : seconds <= parTime
+      ? 2
+      : 1;
+
+  /// The obstacles, laid out from the start. Every call builds the same
+  /// layout, fresh.
+  List<Obstacle> build() {
+    if (kind == StageKind.alarm) {
+      return [
+        for (final (m, size) in Course.puddles)
+          PuddleHop(size, Course.startX + m * Course.ppm),
+      ];
+    }
+    final stretches = Stretches(_seed);
+    final out = <Obstacle>[];
+    // A little flat path first, to get going.
+    var x = Course.startX + 3 * Course.ppm;
+    for (final step in _steps) {
+      switch (step) {
+        case _Puddle(:final size):
+          final p = PuddleHop(size, x + size.width / 2);
+          out.add(p);
+          x = p.endX + 520;
+        case _Stretch(:final kind, :final level):
+          final o = stretches.build(
+            kind,
+            x,
+            math.min(level, Stretches.maxLevel),
+          );
+          out.add(o);
+          x = o.endX + 760;
+      }
+    }
+    return out;
+  }
+
+  Stage? get next {
+    final list = Stage.of(scene);
+    final i = list.indexOf(this);
+    return i + 1 < list.length ? list[i + 1] : null;
+  }
+
+  /// The stages of [scene], in order; empty if it isn't ready yet.
+  static List<Stage> of(Scene scene) => _all[scene] ?? const [];
+
+  /// The alarm stage for an alarm's walk setting: a scene name, or
+  /// [random] for any ready scene.
+  static Stage forAlarm(String walk, {math.Random? rng}) {
+    final ready = Scene.playable.toList();
+    final scene = walk == random
+        ? ready[(rng ?? math.Random()).nextInt(ready.length)]
+        : Scene.byName(walk);
+    return of(scene).first;
+  }
+
+  static const random = 'random';
+
+  static Iterable<Stage> get all => _all.values.expand((l) => l);
+
+  static final Map<Scene, List<Stage>> _all = {
+    Scene.pineLake: [
+      Stage._(Scene.pineLake, StageKind.alarm, const [], 0),
+      Stage._(Scene.pineLake, StageKind.easy, const [
+        _Puddle(PuddleSize.small),
+        _Stretch(Section.pinecones, 0),
+        _Puddle(PuddleSize.medium),
+        _Stretch(Section.drips, 0),
+        _Puddle(PuddleSize.small),
+        _Stretch(Section.pinecones, 1),
+        _Puddle(PuddleSize.large),
+        _Stretch(Section.drips, 1),
+        _Puddle(PuddleSize.medium),
+        _Stretch(Section.pinecones, 2),
+        _Puddle(PuddleSize.large),
+      ], 11),
+      Stage._(Scene.pineLake, StageKind.hard, const [
+        _Stretch(Section.pinecones, 2),
+        _Puddle(PuddleSize.medium),
+        _Stretch(Section.drips, 2),
+        _Stretch(Section.frogs, 2),
+        _Puddle(PuddleSize.large),
+        _Stretch(Section.stones, 2),
+        _Stretch(Section.groundhog, 2),
+        _Stretch(Section.stumps, 3),
+        _Puddle(PuddleSize.medium),
+        _Stretch(Section.pinecones, 4),
+        _Stretch(Section.frogs, 4),
+        _Stretch(Section.drips, 4),
+        _Puddle(PuddleSize.large),
+        _Stretch(Section.stones, 4),
+        _Stretch(Section.groundhog, 4),
+        _Stretch(Section.stumps, 4),
+      ], 23),
+    ],
+  };
+}

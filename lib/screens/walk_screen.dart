@@ -4,20 +4,27 @@ import 'package:flame/game.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../game/course.dart';
 import '../game/obstacles.dart';
+import '../game/stages.dart';
 import '../game/walk_game.dart';
 import '../platform/preview_orientation.dart';
 import '../services/alarm_scope.dart';
 import '../theme.dart';
 import '../widgets/pill_button.dart';
+import '../widgets/stars.dart';
 import 'format.dart';
 
-/// The landscape walk. Finishing 10 m turns the alarm off; after that, or
-/// straight away for a [practice] walk, it carries on as the endless walk.
+/// The landscape walk through one [stage]. With the alarm ringing
+/// ([practice] false), finishing it turns the alarm off.
 class WalkScreen extends StatefulWidget {
-  const WalkScreen({super.key, this.practice = false, this.game});
+  const WalkScreen({
+    super.key,
+    required this.stage,
+    this.practice = false,
+    this.game,
+  });
 
+  final Stage stage;
   final bool practice;
 
   /// Injected in tests.
@@ -29,7 +36,7 @@ class WalkScreen extends StatefulWidget {
 
 class _WalkScreenState extends State<WalkScreen> {
   late final WalkGame _game =
-      widget.game ?? WalkGame(music: widget.practice, endless: widget.practice);
+      widget.game ?? WalkGame(music: widget.practice, stage: widget.stage);
   WalkStatus _status = WalkStatus.playing;
   bool _showPanel = false;
   Timer? _panelTimer;
@@ -44,19 +51,15 @@ class _WalkScreenState extends State<WalkScreen> {
     previewOrientation(landscape: true);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     _game.status.addListener(_onStatus);
-    _game.endless.addListener(_onEndless);
   }
 
-  void _onEndless() => setState(() {});
-
-  /// No alarm left to turn off: free to leave at any time.
-  bool get _free => widget.practice || _game.endless.value;
+  /// No alarm to turn off: free to leave at any time.
+  bool get _free => widget.practice;
 
   @override
   void dispose() {
     _panelTimer?.cancel();
     _game.status.removeListener(_onStatus);
-    _game.endless.removeListener(_onEndless);
     SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
     previewOrientation(landscape: false);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -82,6 +85,19 @@ class _WalkScreenState extends State<WalkScreen> {
 
   void _done() => Navigator.of(context).popUntil((r) => r.isFirst);
 
+  /// Back to the stage list this walk was picked from.
+  void _back() => Navigator.of(context).pop();
+
+  void _next() {
+    final n = widget.stage.next;
+    if (n == null) return;
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (_) => WalkScreen(stage: n, practice: true),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return PopScope(
@@ -97,22 +113,20 @@ class _WalkScreenState extends State<WalkScreen> {
               _Controls(game: _game),
             ],
             if (_showPanel && _status == WalkStatus.failed)
-              _game.endless.value
-                  ? _EndlessFailPanel(
-                      game: _game,
-                      onRetry: _game.restart,
-                      onDone: _done,
-                    )
-                  : _FailPanel(
-                      meters: _game.progress.value,
-                      practice: widget.practice,
-                      onRetry: _game.restart,
-                    ),
+              _FailPanel(
+                game: _game,
+                practice: widget.practice,
+                onRetry: _game.restart,
+              ),
             if (_showPanel && _status == WalkStatus.won)
               _WinPanel(
+                game: _game,
                 practice: widget.practice,
-                onDone: _done,
-                onKeepWalking: _game.keepWalking,
+                onDone: widget.practice ? _back : _done,
+                onRetry: _game.restart,
+                onNext: widget.practice && widget.stage.next != null
+                    ? _next
+                    : null,
               ),
             if (_free && _status != WalkStatus.won)
               SafeArea(
@@ -169,7 +183,9 @@ class _TopBar extends StatelessWidget {
                   StreamBuilder<void>(
                     stream: Stream.periodic(const Duration(seconds: 10)),
                     builder: (_, _) => Text(
-                      practice ? 'Walk' : clock(DateTime.now()),
+                      practice
+                          ? 'Stage ${game.stage.number}'
+                          : clock(DateTime.now()),
                       style: nunito(17, 800),
                     ),
                   ),
@@ -179,17 +195,19 @@ class _TopBar extends StatelessWidget {
             Expanded(
               child: Align(
                 alignment: Alignment.topCenter,
-                child: ValueListenableBuilder<bool>(
-                  valueListenable: game.endless,
-                  builder: (_, endless, _) => endless
-                      ? _ScorePill(game: game)
-                      : FractionallySizedBox(
-                          widthFactor: 0.62,
-                          child: ValueListenableBuilder<double>(
-                            valueListenable: game.progress,
-                            builder: (_, m, _) => _DistanceBar(meters: m),
-                          ),
-                        ),
+                child: Column(
+                  children: [
+                    FractionallySizedBox(
+                      widthFactor: 0.62,
+                      child: ValueListenableBuilder<double>(
+                        valueListenable: game.progress,
+                        builder: (_, m, _) =>
+                            _DistanceBar(meters: m, of: game.stage.metres),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    _TimePill(game: game),
+                  ],
                 ),
               ),
             ),
@@ -201,22 +219,20 @@ class _TopBar extends StatelessWidget {
   }
 }
 
-/// "23.4 m · Best 41.0 m" during the endless walk, or "NEW BEST!" once
-/// the saved best is beaten.
-class _ScorePill extends StatelessWidget {
-  const _ScorePill({required this.game});
+/// "0:23.4 · Best 0:19.8" while walking.
+class _TimePill extends StatelessWidget {
+  const _TimePill({required this.game});
 
   final WalkGame game;
 
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<double>(
-      valueListenable: game.distance,
-      builder: (_, m, _) {
+      valueListenable: game.elapsed,
+      builder: (_, t, _) {
         final best = game.best.value;
-        final beaten = best > 0 && m > best;
         return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 5),
           decoration: BoxDecoration(
             color: const Color(0xE6F1E8D8),
             borderRadius: BorderRadius.circular(30),
@@ -224,22 +240,11 @@ class _ScorePill extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
+              Text(walkTime(t), style: nunito(19, 800, color: Palette.navy)),
+              const SizedBox(width: 14),
               Text(
-                '${m.toStringAsFixed(1)} m',
-                style: nunito(22, 800, color: Palette.navy),
-              ),
-              const SizedBox(width: 16),
-              Text(
-                beaten
-                    ? 'NEW BEST!'
-                    : best > 0
-                    ? 'Best ${best.toStringAsFixed(1)} m'
-                    : 'First walk',
-                style: nunito(
-                  17,
-                  800,
-                  color: beaten ? Palette.orange : const Color(0xFF8A6A55),
-                ),
+                best == null ? 'First walk' : 'Best ${walkTime(best)}',
+                style: nunito(15, 800, color: const Color(0xFF8A6A55)),
               ),
             ],
           ),
@@ -250,17 +255,18 @@ class _ScorePill extends StatelessWidget {
 }
 
 class _DistanceBar extends StatelessWidget {
-  const _DistanceBar({required this.meters});
+  const _DistanceBar({required this.meters, required this.of});
 
   final double meters;
+  final double of;
 
   @override
   Widget build(BuildContext context) {
-    final f = (meters / Course.meters).clamp(0.0, 1.0);
+    final f = (meters / of).clamp(0.0, 1.0);
     return Column(
       children: [
         Text(
-          '${meters.toStringAsFixed(1)} m / ${Course.meters.toInt()} m',
+          '${meters.toStringAsFixed(1)} m / ${of.toInt()} m',
           style: nunito(14, 800),
         ),
         const SizedBox(height: 4),
@@ -518,63 +524,17 @@ class _Panel extends StatelessWidget {
   }
 }
 
+/// What went wrong. Any slip means the stage starts over.
 class _FailPanel extends StatelessWidget {
   const _FailPanel({
-    required this.meters,
+    required this.game,
     required this.practice,
     required this.onRetry,
   });
 
-  final double meters;
+  final WalkGame game;
   final bool practice;
   final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return _Panel(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text('Wet paws!', style: nunito(34, 800)),
-          const SizedBox(height: 8),
-          Text(
-            'You made it ${meters.toStringAsFixed(1)} m of 10 m',
-            style: nunito(17, 700),
-          ),
-          if (!practice) ...[
-            const SizedBox(height: 4),
-            Text(
-              'The alarm is still ringing.',
-              style: nunito(15, 600, color: Palette.muted),
-            ),
-          ],
-          const SizedBox(height: 18),
-          SizedBox(
-            width: 210,
-            child: PillButton(
-              label: 'Try again',
-              icon: 'icon_paw',
-              height: 54,
-              onPressed: onRetry,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// The end of an endless walk: what happened, how far, and the best so far.
-class _EndlessFailPanel extends StatelessWidget {
-  const _EndlessFailPanel({
-    required this.game,
-    required this.onRetry,
-    required this.onDone,
-  });
-
-  final WalkGame game;
-  final VoidCallback onRetry;
-  final VoidCallback onDone;
 
   static String title(Oops? o) => switch (o) {
     Oops.spooked => 'You spooked the groundhog',
@@ -592,16 +552,16 @@ class _EndlessFailPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final m = game.distance.value;
+    final m = game.progress.value;
     return _Panel(
-      width: 470,
+      width: 460,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
             title(game.oops),
             textAlign: TextAlign.center,
-            style: nunito(27, 800),
+            style: nunito(28, 800),
           ),
           const SizedBox(height: 2),
           Text(
@@ -609,43 +569,28 @@ class _EndlessFailPanel extends StatelessWidget {
             textAlign: TextAlign.center,
             style: nunito(15, 600, color: Palette.muted),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           Text(
-            game.newBest
-                ? 'You walked ${m.toStringAsFixed(1)} m  ·  new best!'
-                : 'You walked ${m.toStringAsFixed(1)} m  ·  '
-                      'best ${game.best.value.toStringAsFixed(1)} m',
-            textAlign: TextAlign.center,
-            style: nunito(
-              17,
-              800,
-              color: game.newBest ? Palette.orange : Palette.cream,
-            ),
+            'You made it ${m.toStringAsFixed(1)} m of '
+            '${game.stage.metres.toInt()} m',
+            style: nunito(17, 700),
           ),
-          const SizedBox(height: 14),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(
-                width: 110,
-                child: PillButton(
-                  primary: false,
-                  label: 'Done',
-                  height: 48,
-                  onPressed: onDone,
-                ),
-              ),
-              const SizedBox(width: 10),
-              SizedBox(
-                width: 170,
-                child: PillButton(
-                  label: 'Walk again',
-                  icon: 'icon_paw',
-                  height: 48,
-                  onPressed: onRetry,
-                ),
-              ),
-            ],
+          if (!practice) ...[
+            const SizedBox(height: 4),
+            Text(
+              'The alarm is still ringing.',
+              style: nunito(15, 600, color: Palette.muted),
+            ),
+          ],
+          const SizedBox(height: 16),
+          SizedBox(
+            width: 210,
+            child: PillButton(
+              label: 'Start over',
+              icon: 'icon_paw',
+              height: 52,
+              onPressed: onRetry,
+            ),
           ),
         ],
       ),
@@ -655,44 +600,58 @@ class _EndlessFailPanel extends StatelessWidget {
 
 const _shadow = [Shadow(color: Color(0xAA24232A), blurRadius: 14)];
 
+/// Stars, the time, and what to do next.
 class _WinPanel extends StatelessWidget {
   const _WinPanel({
+    required this.game,
     required this.practice,
     required this.onDone,
-    required this.onKeepWalking,
+    required this.onRetry,
+    this.onNext,
   });
 
+  final WalkGame game;
   final bool practice;
   final VoidCallback onDone;
-  final VoidCallback onKeepWalking;
+  final VoidCallback onRetry;
+  final VoidCallback? onNext;
 
   @override
   Widget build(BuildContext context) {
+    final t = game.elapsed.value;
+    final best = game.best.value;
     return Align(
-      alignment: const Alignment(0, -0.55),
+      alignment: const Alignment(0, -0.5),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Image.asset(
-            'assets/images/ui/icons/icon_sun.png',
-            width: 58,
-            color: Palette.orange,
-          ),
-          const SizedBox(height: 6),
+          Stars(count: game.stars, size: 50),
+          const SizedBox(height: 4),
           Text(
             practice ? 'Nice walk!' : 'Good morning!',
-            style: nunito(52, 800).copyWith(shadows: _shadow),
+            style: nunito(48, 800).copyWith(shadows: _shadow),
           ),
           Text(
-            practice ? '10 m walked  ·  practice' : '10 m walked  ·  alarm off',
-            style: nunito(19, 700).copyWith(shadows: _shadow),
+            game.newBest
+                ? '${walkTime(t)}  ·  new best!'
+                : '${walkTime(t)}  ·  best ${walkTime(best!)}',
+            style: nunito(
+              20,
+              800,
+              color: game.newBest ? Palette.orange : Palette.cream,
+            ).copyWith(shadows: _shadow),
           ),
-          const SizedBox(height: 16),
+          if (!practice)
+            Text(
+              'Alarm off',
+              style: nunito(17, 700).copyWith(shadows: _shadow),
+            ),
+          const SizedBox(height: 14),
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               SizedBox(
-                width: 150,
+                width: 140,
                 child: PillButton(
                   primary: false,
                   label: 'Done',
@@ -701,16 +660,31 @@ class _WinPanel extends StatelessWidget {
                   onPressed: onDone,
                 ),
               ),
-              const SizedBox(width: 12),
-              SizedBox(
-                width: 200,
-                child: PillButton(
-                  label: 'Keep walking',
-                  icon: 'icon_paw',
-                  height: 50,
-                  onPressed: onKeepWalking,
+              if (practice) ...[
+                const SizedBox(width: 10),
+                SizedBox(
+                  width: 140,
+                  child: PillButton(
+                    primary: onNext == null,
+                    label: 'Again',
+                    icon: 'icon_paw',
+                    height: 50,
+                    onPressed: onRetry,
+                  ),
                 ),
-              ),
+              ],
+              if (onNext != null) ...[
+                const SizedBox(width: 10),
+                SizedBox(
+                  width: 170,
+                  child: PillButton(
+                    label: 'Next stage',
+                    icon: 'icon_paw',
+                    height: 50,
+                    onPressed: onNext,
+                  ),
+                ),
+              ],
             ],
           ),
         ],
