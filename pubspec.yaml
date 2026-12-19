@@ -72,6 +72,10 @@ flutter:
     - assets/images/scenes/harvestOrchard/backgrounds/
     - assets/images/scenes/harvestOrchard/obstacles/
     - assets/images/scenes/harvestOrchard/props/
+    - assets/images/scenes/christmasTown/anim/
+    - assets/images/scenes/christmasTown/backgrounds/
+    - assets/images/scenes/christmasTown/obstacles/
+    - assets/images/scenes/christmasTown/props/
     - assets/images/ui/components/
     - assets/images/ui/icons/
     - assets/audio/alarms/

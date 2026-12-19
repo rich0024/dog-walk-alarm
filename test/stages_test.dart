@@ -52,7 +52,7 @@ void main() {
       expect(stages.map((s) => s.kind), StageKind.values);
       expect(stages.first.metres, Course.meters);
     }
-    expect(Stage.of(Scene.christmasTown), isEmpty);
+    expect(Stage.of(Scene.cottageGarden), isEmpty);
   });
 
   for (final stage in Stage.all) {
@@ -132,16 +132,11 @@ void main() {
     }
   });
 
-  test('every ready scene has its three stages', () {
-    for (final scene in Scene.playable) {
-      expect(Stage.of(scene).map((s) => s.kind), StageKind.values);
-    }
-  });
 
   test('alarm walks use the chosen scene, or a ready one for random', () {
     expect(Stage.forAlarm('pineLake').kind, StageKind.alarm);
     expect(Stage.forAlarm('harvestOrchard').scene, Scene.harvestOrchard);
-    expect(Stage.forAlarm('christmasTown').scene, Scene.pineLake);
+    expect(Stage.forAlarm('cottageGarden').scene, Scene.pineLake);
     expect(Stage.forAlarm(Stage.random).scene.ready, isTrue);
   });
 
