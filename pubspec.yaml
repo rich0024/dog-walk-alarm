@@ -127,6 +127,8 @@ flutter:
     - assets/images/accessories/beanie/pomsky/obstacles/
     - assets/images/accessories/beanie/villageDog/anim/
     - assets/images/accessories/beanie/villageDog/obstacles/
+    - assets/images/accessories/bone/bichon/anim/
+    - assets/images/accessories/bone/bichon/obstacles/
     - assets/images/accessories/bowTie/bichon/anim/
     - assets/images/accessories/bowTie/bichon/obstacles/
     - assets/images/accessories/bowTie/blackLab/anim/
@@ -141,6 +143,12 @@ flutter:
     - assets/images/accessories/bowTie/pomsky/obstacles/
     - assets/images/accessories/bowTie/villageDog/anim/
     - assets/images/accessories/bowTie/villageDog/obstacles/
+    - assets/images/accessories/bunny/bichon/anim/
+    - assets/images/accessories/bunny/bichon/obstacles/
+    - assets/images/accessories/cap/bichon/anim/
+    - assets/images/accessories/cap/bichon/obstacles/
+    - assets/images/accessories/duck/bichon/anim/
+    - assets/images/accessories/duck/bichon/obstacles/
     - assets/images/accessories/fairIsle/bichon/anim/
     - assets/images/accessories/fairIsle/bichon/obstacles/
     - assets/images/accessories/fairIsle/blackLab/anim/
@@ -155,6 +163,8 @@ flutter:
     - assets/images/accessories/fairIsle/pomsky/obstacles/
     - assets/images/accessories/fairIsle/villageDog/anim/
     - assets/images/accessories/fairIsle/villageDog/obstacles/
+    - assets/images/accessories/flowerCrown/bichon/anim/
+    - assets/images/accessories/flowerCrown/bichon/obstacles/
     - assets/images/accessories/flowers/bichon/anim/
     - assets/images/accessories/flowers/bichon/obstacles/
     - assets/images/accessories/flowers/blackLab/anim/
@@ -169,6 +179,22 @@ flutter:
     - assets/images/accessories/flowers/pomsky/obstacles/
     - assets/images/accessories/flowers/villageDog/anim/
     - assets/images/accessories/flowers/villageDog/obstacles/
+    - assets/images/accessories/frisbee/bichon/anim/
+    - assets/images/accessories/frisbee/bichon/obstacles/
+    - assets/images/accessories/hawaiian/bichon/anim/
+    - assets/images/accessories/hawaiian/bichon/obstacles/
+    - assets/images/accessories/hoodie/bichon/anim/
+    - assets/images/accessories/hoodie/bichon/obstacles/
+    - assets/images/accessories/partyHat/bichon/anim/
+    - assets/images/accessories/partyHat/bichon/obstacles/
+    - assets/images/accessories/raincoat/bichon/anim/
+    - assets/images/accessories/raincoat/bichon/obstacles/
+    - assets/images/accessories/rope/bichon/anim/
+    - assets/images/accessories/rope/bichon/obstacles/
+    - assets/images/accessories/rugby/bichon/anim/
+    - assets/images/accessories/rugby/bichon/obstacles/
+    - assets/images/accessories/santaHat/bichon/anim/
+    - assets/images/accessories/santaHat/bichon/obstacles/
     - assets/images/accessories/snowBoots/bichon/anim/
     - assets/images/accessories/snowBoots/bichon/obstacles/
     - assets/images/accessories/snowBoots/blackLab/anim/
@@ -197,6 +223,8 @@ flutter:
     - assets/images/accessories/stripedTee/pomsky/obstacles/
     - assets/images/accessories/stripedTee/villageDog/anim/
     - assets/images/accessories/stripedTee/villageDog/obstacles/
+    - assets/images/accessories/sunHat/bichon/anim/
+    - assets/images/accessories/sunHat/bichon/obstacles/
     - assets/images/accessories/teddy/bichon/anim/
     - assets/images/accessories/teddy/bichon/obstacles/
     - assets/images/accessories/teddy/blackLab/anim/
