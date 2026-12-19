@@ -43,6 +43,7 @@ dependencies:
   permission_handler: ^13.1.1
   cupertino_ui: ^1.1.8
   audioplayers: ^6.8.1
+  home_widget: ^0.11.0
 
 dev_dependencies:
   flutter_test:
@@ -91,6 +92,68 @@ flutter:
     - assets/images/dogs/villageDog/obstacles/
     - assets/images/dogs/villageDog/scenes/christmasTown/anim/
     - assets/images/dogs/villageDog/scenes/christmasTown/obstacles/
+    - assets/images/dogs/golden/anim/
+    - assets/images/dogs/golden/scenes/
+    - assets/images/dogs/golden/obstacles/
+    - assets/images/dogs/golden/scenes/christmasTown/anim/
+    - assets/images/dogs/golden/scenes/christmasTown/obstacles/
+    - assets/images/dogs/corgi/anim/
+    - assets/images/dogs/corgi/scenes/
+    - assets/images/dogs/corgi/obstacles/
+    - assets/images/dogs/corgi/scenes/christmasTown/anim/
+    - assets/images/dogs/corgi/scenes/christmasTown/obstacles/
+    - assets/images/dogs/blackLab/anim/
+    - assets/images/dogs/blackLab/scenes/
+    - assets/images/dogs/blackLab/obstacles/
+    - assets/images/dogs/blackLab/scenes/christmasTown/anim/
+    - assets/images/dogs/blackLab/scenes/christmasTown/obstacles/
+    - assets/images/dogs/dachshund/anim/
+    - assets/images/dogs/dachshund/scenes/
+    - assets/images/dogs/dachshund/obstacles/
+    - assets/images/dogs/dachshund/scenes/christmasTown/anim/
+    - assets/images/dogs/dachshund/scenes/christmasTown/obstacles/
+    - assets/images/accessories/bandana/bichon/anim/
+    - assets/images/accessories/bandana/bichon/obstacles/
+    - assets/images/accessories/bandana/pomsky/anim/
+    - assets/images/accessories/bandana/pomsky/obstacles/
+    - assets/images/accessories/bandana/villageDog/anim/
+    - assets/images/accessories/bandana/villageDog/obstacles/
+    - assets/images/accessories/bandana/golden/anim/
+    - assets/images/accessories/bandana/golden/obstacles/
+    - assets/images/accessories/bandana/corgi/anim/
+    - assets/images/accessories/bandana/corgi/obstacles/
+    - assets/images/accessories/bandana/blackLab/anim/
+    - assets/images/accessories/bandana/blackLab/obstacles/
+    - assets/images/accessories/bandana/dachshund/anim/
+    - assets/images/accessories/bandana/dachshund/obstacles/
+    - assets/images/accessories/bowTie/bichon/anim/
+    - assets/images/accessories/bowTie/bichon/obstacles/
+    - assets/images/accessories/bowTie/pomsky/anim/
+    - assets/images/accessories/bowTie/pomsky/obstacles/
+    - assets/images/accessories/bowTie/villageDog/anim/
+    - assets/images/accessories/bowTie/villageDog/obstacles/
+    - assets/images/accessories/bowTie/golden/anim/
+    - assets/images/accessories/bowTie/golden/obstacles/
+    - assets/images/accessories/bowTie/corgi/anim/
+    - assets/images/accessories/bowTie/corgi/obstacles/
+    - assets/images/accessories/bowTie/blackLab/anim/
+    - assets/images/accessories/bowTie/blackLab/obstacles/
+    - assets/images/accessories/bowTie/dachshund/anim/
+    - assets/images/accessories/bowTie/dachshund/obstacles/
+    - assets/images/accessories/flowers/bichon/anim/
+    - assets/images/accessories/flowers/bichon/obstacles/
+    - assets/images/accessories/flowers/pomsky/anim/
+    - assets/images/accessories/flowers/pomsky/obstacles/
+    - assets/images/accessories/flowers/villageDog/anim/
+    - assets/images/accessories/flowers/villageDog/obstacles/
+    - assets/images/accessories/flowers/golden/anim/
+    - assets/images/accessories/flowers/golden/obstacles/
+    - assets/images/accessories/flowers/corgi/anim/
+    - assets/images/accessories/flowers/corgi/obstacles/
+    - assets/images/accessories/flowers/blackLab/anim/
+    - assets/images/accessories/flowers/blackLab/obstacles/
+    - assets/images/accessories/flowers/dachshund/anim/
+    - assets/images/accessories/flowers/dachshund/obstacles/
     - assets/images/ui/components/
     - assets/images/ui/icons/
     - assets/audio/alarms/

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../game/breeds.dart';
 import '../game/stages.dart';
 import '../models/alarm_config.dart';
 import '../services/alarm_controller.dart';
@@ -239,7 +240,7 @@ class _EmptyHint extends StatelessWidget {
         children: [
           Text('No alarms yet', style: nunito(22, 800)),
           const SizedBox(height: 6),
-          Text('Set one, and walk the dog 10 m to turn it off.',
+          Text('Set one, and walk ${Breed.called()} to turn it off.',
               textAlign: TextAlign.center,
               style: nunito(15, 600, color: Palette.muted)),
           const SizedBox(height: 16),

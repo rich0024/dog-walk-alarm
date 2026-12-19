@@ -7,6 +7,8 @@ import 'package:flutter_alarmkit/flutter_alarmkit.dart' as kit;
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../game/breeds.dart';
+import '../game/stages.dart';
 import '../models/alarm_config.dart';
 
 /// The part of alarm handling that differs per platform: making the phone
@@ -80,9 +82,11 @@ class AndroidAlarmPlatform implements AlarmPlatform {
           volume: 0.9,
           volumeEnforced: true,
         ),
-        notificationSettings: const android_alarm.NotificationSettings(
+        notificationSettings: android_alarm.NotificationSettings(
           title: 'Time for a walk!',
-          body: 'Walk the dog 10 m to turn off the alarm.',
+          body: 'Walk ${Breed.called()} '
+              '${WalkLength.byName(alarm.walkLength).metres.toInt()} m '
+              'to turn off the alarm.',
           androidStopAlarmOnDismiss: false,
         ),
       ),

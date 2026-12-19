@@ -40,6 +40,7 @@ class _AlarmEditorState extends State<_AlarmEditor> {
   late int _snooze;
   late AlarmSound _sound;
   late String _walk;
+  late WalkLength _length;
 
   @override
   void initState() {
@@ -51,6 +52,7 @@ class _AlarmEditorState extends State<_AlarmEditor> {
     _snooze = a?.snoozeMinutes ?? 8;
     _sound = a?.sound ?? AlarmSound.gentle;
     _walk = a?.walk ?? 'pineLake';
+    _length = WalkLength.byName(a?.walkLength);
   }
 
   bool get _ringingNow =>
@@ -67,7 +69,8 @@ class _AlarmEditorState extends State<_AlarmEditor> {
           weekdays: _days,
           snoozeMinutes: _snooze,
           sound: _sound,
-          walk: _walk);
+          walk: _walk,
+          walkLength: _length.name);
     } else {
       await c.updateAlarm(a.copyWith(
           hour: _hour,
@@ -76,6 +79,7 @@ class _AlarmEditorState extends State<_AlarmEditor> {
           snoozeMinutes: _snooze,
           sound: _sound,
           walk: _walk,
+          walkLength: _length.name,
           enabled: true));
     }
     if (mounted) Navigator.of(context).pop();
@@ -157,17 +161,34 @@ class _AlarmEditorState extends State<_AlarmEditor> {
             ),
             Text('Sound', style: nunito(15, 700, color: Palette.muted)),
             const SizedBox(height: 8),
-            SegmentedButton<AlarmSound>(
-              showSelectedIcon: false,
-              segments: [
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
                 for (final s in AlarmSound.values)
-                  ButtonSegment(value: s, label: Text(s.label)),
+                  ChoiceChip(
+                    label: Text(s.label),
+                    selected: _sound == s,
+                    onSelected: (_) => setState(() => _sound = s),
+                  ),
               ],
-              selected: {_sound},
-              onSelectionChanged: (v) => setState(() => _sound = v.first),
             ),
             const SizedBox(height: 16),
-            Text('Walk (10 m to stop the alarm)',
+            Text('Walk length (${_length.metres.toInt()} m to stop the alarm)',
+                style: nunito(15, 700, color: Palette.muted)),
+            const SizedBox(height: 8),
+            SegmentedButton<WalkLength>(
+              showSelectedIcon: false,
+              segments: [
+                for (final l in WalkLength.values)
+                  ButtonSegment(
+                      value: l, label: Text('${l.label} ${l.metres.toInt()} m')),
+              ],
+              selected: {_length},
+              onSelectionChanged: (v) => setState(() => _length = v.first),
+            ),
+            const SizedBox(height: 16),
+            Text('Where to walk',
                 style: nunito(15, 700, color: Palette.muted)),
             const SizedBox(height: 8),
             Wrap(

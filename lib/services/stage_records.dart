@@ -28,6 +28,16 @@ class StageRecords {
     return out;
   }
 
+  /// Stars earned over every stage, which unlock what the dog wears.
+  Future<int> totalStars() async {
+    var n = 0;
+    for (final s in Stage.all) {
+      final t = await best(s);
+      if (t != null) n += s.starsFor(t);
+    }
+    return n;
+  }
+
   /// Saves [seconds] if it beats the stored time. Returns whether it did.
   Future<bool> save(Stage stage, double seconds) async {
     try {

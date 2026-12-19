@@ -4,6 +4,7 @@ import 'package:flame/game.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../game/dog_lines.dart';
 import '../game/obstacles.dart';
 import '../game/stages.dart';
 import '../game/walk_game.dart';
@@ -670,11 +671,17 @@ class _WinPanel extends StatelessWidget {
               color: game.newBest ? Palette.orange : Palette.cream,
             ).copyWith(shadows: _shadow),
           ),
-          if (!practice)
+          if (!practice) ...[
             Text(
-              'Alarm off',
+              DogLines.thanks(seed: t.hashCode),
               style: nunito(17, 700).copyWith(shadows: _shadow),
             ),
+            Text(
+              'Alarm off',
+              style: nunito(15, 700, color: Palette.muted)
+                  .copyWith(shadows: _shadow),
+            ),
+          ],
           const SizedBox(height: 14),
           Row(
             mainAxisSize: MainAxisSize.min,

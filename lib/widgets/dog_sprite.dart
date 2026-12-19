@@ -2,6 +2,7 @@ import 'package:flame/sprite.dart';
 import 'package:flame/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../game/accessories.dart';
 import '../game/anim_atlas.dart';
 import '../game/breeds.dart';
 
@@ -30,12 +31,14 @@ class _DogSpriteState extends State<DogSprite> {
   void initState() {
     super.initState();
     Breed.current.addListener(_onBreed);
+    Accessory.current.addListener(_load);
     _load();
   }
 
   @override
   void dispose() {
     Breed.current.removeListener(_onBreed);
+    Accessory.current.removeListener(_load);
     super.dispose();
   }
 
@@ -53,11 +56,12 @@ class _DogSpriteState extends State<DogSprite> {
 
   Future<void> _load() async {
     final breed = _breed;
+    final wear = Accessory.current.value;
     final atlas = await AnimAtlas.load();
     final info = atlas.info[widget.name]!;
     final anim =
         await atlas.animation(widget.name, loop: widget.loop, breed: breed);
-    if (breed != _breed) return;
+    if (breed != _breed || wear != Accessory.current.value) return;
     if (!mounted) return;
     setState(() {
       _aspect = info.frameW / info.frameH;
@@ -74,7 +78,8 @@ class _DogSpriteState extends State<DogSprite> {
     return SizedBox.fromSize(
       size: size,
       child: SpriteAnimationWidget(
-        key: ValueKey('${_breed.name}/${widget.name}'),
+        key: ValueKey(
+            '${_breed.name}/${Accessory.current.value.name}/${widget.name}'),
         animation: anim,
         animationTicker: _ticker!,
       ),

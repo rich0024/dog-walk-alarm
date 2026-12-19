@@ -6,7 +6,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 enum Breed {
   bichon('Bichon', 'White and fluffy'),
   pomsky('Chocolate pomsky', 'One blue eye, one brown'),
-  villageDog('Korean village dog', 'Cream coat, curly tail');
+  villageDog('Korean village dog', 'Cream coat, curly tail'),
+  golden('Golden retriever', 'Sunny and feathery'),
+  corgi('Corgi', 'Big ears, short legs'),
+  blackLab('Black lab', 'Glossy and loyal'),
+  dachshund('Dachshund', 'Long and low');
 
   const Breed(this.label, this.blurb);
 
@@ -43,7 +47,19 @@ enum Breed {
   /// dog listen to it so a new pick shows straight away.
   static final current = ValueNotifier<Breed>(bichon);
 
+  /// The name the player gave their dog; empty if they haven't.
+  static final dogName = ValueNotifier<String>('');
+
+  /// The dog's name, or "the dog" before it has one. Starts a sentence
+  /// fine when [capital] is set.
+  static String called({bool capital = false}) {
+    final n = dogName.value.trim();
+    if (n.isNotEmpty) return n;
+    return capital ? 'The dog' : 'the dog';
+  }
+
   static const _key = 'dog_breed';
+  static const _nameKey = 'dog_name';
 
   static Breed byName(String? name) =>
       values.firstWhere((b) => b.name == name, orElse: () => bichon);
@@ -53,8 +69,19 @@ enum Breed {
     try {
       final p = await SharedPreferences.getInstance();
       current.value = byName(p.getString(_key));
+      dogName.value = p.getString(_nameKey) ?? '';
     } catch (_) {
       // No saved pick: keep the bichon.
+    }
+  }
+
+  static Future<void> rename(String n) async {
+    dogName.value = n.trim();
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setString(_nameKey, dogName.value);
+    } catch (_) {
+      // The name still holds until the app closes.
     }
   }
 

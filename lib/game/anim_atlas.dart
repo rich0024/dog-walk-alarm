@@ -1,11 +1,10 @@
 import 'dart:convert';
 
 import 'package:flame/components.dart';
-import 'package:flame/flame.dart';
 import 'package:flutter/services.dart';
 
+import 'accessories.dart';
 import 'breeds.dart';
-import 'stages.dart';
 
 /// One animation from assets/images/anim.json (written by
 /// tool/import_assets.py).
@@ -57,13 +56,13 @@ class AnimAtlas {
 
   /// Loads every sheet up front, so nothing hitches during the walk.
   Future<void> preload(Iterable<String> names) =>
-      Future.wait([for (final n in names) Flame.images.load(Scene.current.image(info[n]!.image))]);
+      Future.wait([for (final n in names) dogImage(info[n]!.image)]);
 
   /// [breed] defaults to the chosen dog.
   Future<SpriteAnimation> animation(String name,
       {bool? loop, Breed? breed}) async {
     final a = info[name]!;
-    final image = await Flame.images.load(Scene.current.image(a.image, breed));
+    final image = await dogImage(a.image, breed: breed);
     final size = Vector2(a.frameW, a.frameH);
     return SpriteAnimation.variableSpriteList(
       [
