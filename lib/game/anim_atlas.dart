@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import 'accessories.dart';
 import 'breeds.dart';
+import 'stages.dart';
 
 /// One animation from assets/images/anim.json (written by
 /// tool/import_assets.py).
@@ -60,9 +61,10 @@ class AnimAtlas {
 
   /// [breed] defaults to the chosen dog.
   Future<SpriteAnimation> animation(String name,
-      {bool? loop, Breed? breed}) async {
+      {bool? loop, Breed? breed, Accessory? wear, Scene? scene}) async {
     final a = info[name]!;
-    final image = await dogImage(a.image, breed: breed);
+    final image =
+        await dogImage(a.image, breed: breed, wear: wear, scene: scene);
     final size = Vector2(a.frameW, a.frameH);
     return SpriteAnimation.variableSpriteList(
       [

@@ -2,9 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../game/accessories.dart';
 import '../game/breeds.dart';
-import '../services/stage_records.dart';
+import '../game/wardrobe.dart';
 import '../theme.dart';
 import '../widgets/dog_sprite.dart';
+import 'shop_screen.dart';
 
 /// Name the dog and pick which dog goes on the walks. Every dog plays
 /// the same.
@@ -17,16 +18,6 @@ class DogPickerScreen extends StatefulWidget {
 
 class _DogPickerScreenState extends State<DogPickerScreen> {
   late final _name = TextEditingController(text: Breed.dogName.value);
-  int _stars = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    const StageRecords().totalStars().then((n) {
-      if (mounted) setState(() => _stars = n);
-    });
-  }
-
   @override
   void dispose() {
     Breed.rename(_name.text);
@@ -65,7 +56,7 @@ class _DogPickerScreenState extends State<DogPickerScreen> {
               onChanged: Breed.rename,
             ),
             const SizedBox(height: 4),
-            _Wear(stars: _stars),
+            const _Wear(),
             const SizedBox(height: 18),
             for (final b in Breed.values) ...[
               _DogCard(
@@ -137,48 +128,48 @@ class _DogCard extends StatelessWidget {
   }
 }
 
-/// What the dog wears. Each thing unlocks with stars from the stages.
+/// What the dog wears: the things bought in the star shop, and the way
+/// to the shop.
 class _Wear extends StatelessWidget {
-  const _Wear({required this.stars});
-
-  final int stars;
+  const _Wear();
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<Accessory>(
-      valueListenable: Accessory.current,
-      builder: (context, worn, _) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('What ${Breed.called()} wears',
-              style: nunito(15, 700, color: Palette.muted)),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final a in Accessory.values)
-                ChoiceChip(
-                  avatar: a.unlockedWith(stars)
-                      ? null
-                      : const Icon(Icons.star_rounded,
-                          size: 18, color: Palette.orange),
-                  label: Text(
-                      a.unlockedWith(stars) ? a.label : '${a.label} (${a.stars})'),
-                  selected: worn == a,
-                  onSelected: a.unlockedWith(stars)
-                      ? (_) => Accessory.choose(a)
-                      : null,
+    return AnimatedBuilder(
+      animation: Listenable.merge(
+          [Accessory.current, Wardrobe.owned, Wardrobe.stars]),
+      builder: (context, _) {
+        final worn = Accessory.current.value;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('What ${Breed.called()} wears',
+                style: nunito(15, 700, color: Palette.muted)),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final a in Accessory.values.where((a) => a.owned))
+                  ChoiceChip(
+                    label: Text(a.label),
+                    selected: worn == a,
+                    onSelected: (_) => Accessory.choose(a),
+                  ),
+                ActionChip(
+                  avatar: const Icon(Icons.star_rounded,
+                      size: 18, color: Palette.orange),
+                  label: Text('Star shop (${Wardrobe.stars.value})'),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                        builder: (_) => const ShopScreen()),
+                  ),
                 ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'You have $stars ${stars == 1 ? 'star' : 'stars'}. Earn more on the Walks stages.',
-            style: nunito(14, 600, color: Palette.muted),
-          ),
-        ],
-      ),
+              ],
+            ),
+          ],
+        );
+      },
     );
   }
 }

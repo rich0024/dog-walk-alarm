@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../game/dog_lines.dart';
 import '../game/obstacles.dart';
 import '../game/stages.dart';
+import '../game/wardrobe.dart';
 import '../game/walk_game.dart';
 import '../platform/preview_orientation.dart';
 import '../services/alarm_scope.dart';
@@ -37,7 +38,10 @@ class WalkScreen extends StatefulWidget {
 
 class _WalkScreenState extends State<WalkScreen> {
   late final WalkGame _game =
-      widget.game ?? WalkGame(music: widget.practice, stage: widget.stage);
+      widget.game ?? WalkGame(
+          music: widget.practice,
+          alarm: !widget.practice,
+          stage: widget.stage);
   WalkStatus _status = WalkStatus.playing;
   bool _showPanel = false;
   Timer? _panelTimer;
@@ -670,6 +674,15 @@ class _WinPanel extends StatelessWidget {
               800,
               color: game.newBest ? Palette.orange : Palette.cream,
             ).copyWith(shadows: _shadow),
+          ),
+          Text(
+            game.earned > 0
+                ? '+${game.earned} ${game.earned == 1 ? 'star' : 'stars'} for the shop'
+                : practice
+                    ? 'Beat your best stars to earn more for the shop'
+                    : 'Today\'s ${Wardrobe.alarmDailyMax} alarm stars are in',
+            style: nunito(16, 700, color: Palette.muted)
+                .copyWith(shadows: _shadow),
           ),
           if (!practice) ...[
             Text(

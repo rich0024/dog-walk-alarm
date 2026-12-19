@@ -2,6 +2,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../game/stages.dart';
+import '../game/wardrobe.dart';
 import '../models/alarm_config.dart';
 import '../services/alarm_controller.dart';
 import '../theme.dart';
@@ -197,10 +198,18 @@ class _AlarmEditorState extends State<_AlarmEditor> {
               children: [
                 for (final s in Scene.values)
                   ChoiceChip(
-                    label: Text(s.ready ? s.label : '${s.label} (soon)'),
+                    avatar: s.ready && !Wardrobe.canWalk(s)
+                        ? const Icon(Icons.lock_rounded, size: 18)
+                        : null,
+                    label: Text(!s.ready
+                        ? '${s.label} (soon)'
+                        : Wardrobe.canWalk(s)
+                            ? s.label
+                            : '${s.label} (needs ${s.needs!.label})'),
                     selected: _walk == s.name,
-                    onSelected:
-                        s.ready ? (_) => setState(() => _walk = s.name) : null,
+                    onSelected: s.ready && Wardrobe.canWalk(s)
+                        ? (_) => setState(() => _walk = s.name)
+                        : null,
                   ),
                 ChoiceChip(
                   label: const Text('Random'),

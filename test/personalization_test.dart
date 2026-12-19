@@ -1,16 +1,56 @@
+import 'dart:math' as math;
+
 import 'package:dog_walk_alarm/game/accessories.dart';
 import 'package:dog_walk_alarm/game/breeds.dart';
 import 'package:dog_walk_alarm/game/stages.dart';
+import 'package:dog_walk_alarm/game/wardrobe.dart';
 import 'package:dog_walk_alarm/services/home_screen_widget.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  test('accessories unlock at their star counts', () {
-    expect(Accessory.none.unlockedWith(0), isTrue);
-    expect(Accessory.bandana.unlockedWith(2), isFalse);
-    expect(Accessory.bandana.unlockedWith(3), isTrue);
-    expect(Accessory.flowers.unlockedWith(23), isFalse);
-    expect(Accessory.flowers.unlockedWith(45), isTrue);
+  test('the shop trades stars for items once', () async {
+    SharedPreferences.setMockInitialValues({});
+    Wardrobe.reset(balance: 7);
+    expect(Accessory.bandana.owned, isFalse);
+    expect(await Wardrobe.buy(ShopItem.bowTie), isFalse); // costs 10
+    expect(await Wardrobe.buy(ShopItem.bandana), isTrue);
+    expect(Wardrobe.stars.value, 7 - ShopItem.bandana.price);
+    expect(Accessory.bandana.owned, isTrue);
+    expect(await Wardrobe.buy(ShopItem.bandana), isFalse); // already owned
+    await Wardrobe.earn(3);
+    expect(Wardrobe.stars.value, 5);
+  });
+
+  test('stages pay new best stars; alarms pay up to 6 a day', () async {
+    SharedPreferences.setMockInitialValues({});
+    Wardrobe.reset();
+    expect(Wardrobe.stageReward(2, 0), 2);
+    expect(Wardrobe.stageReward(3, 2), 1);
+    expect(Wardrobe.stageReward(1, 3), 0);
+    final mon = DateTime(2026, 12, 21, 7);
+    expect(Wardrobe.payAlarm(3, now: mon), 3);
+    expect(Wardrobe.payAlarm(2, now: mon), 2);
+    expect(Wardrobe.payAlarm(3, now: mon), 1);
+    expect(Wardrobe.payAlarm(3, now: mon), 0);
+    expect(Wardrobe.payAlarm(3, now: mon.add(const Duration(days: 1))), 3);
+    await Future<void>.delayed(Duration.zero);
+    expect(Wardrobe.stars.value, 9);
+    Wardrobe.reset();
+  });
+
+  test('Christmas Town needs the winter outfit, but alarms still walk', () {
+    Wardrobe.reset();
+    expect(Wardrobe.canWalk(Scene.christmasTown), isFalse);
+    expect(Wardrobe.canWalk(Scene.pineLake), isTrue);
+    expect(Stage.forAlarm('christmasTown').scene, Scene.pineLake);
+    for (var i = 0; i < 30; i++) {
+      expect(Stage.forAlarm(Stage.random, rng: math.Random(i)).scene,
+          isNot(Scene.christmasTown));
+    }
+    Wardrobe.reset(items: {ShopItem.winterOutfit});
+    expect(Stage.forAlarm('christmasTown').scene, Scene.christmasTown);
+    Wardrobe.reset();
   });
 
   test('accessory overlays cover the dog sheets but not sleep or wake', () {

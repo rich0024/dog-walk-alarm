@@ -4,6 +4,7 @@ import 'breeds.dart';
 import 'course.dart';
 import 'obstacles.dart';
 import 'stretches.dart';
+import 'wardrobe.dart';
 
 /// The images a scene redraws to reskin every obstacle and the scenery.
 const _reskin = {
@@ -175,6 +176,10 @@ enum Scene {
 
   static Iterable<Scene> get playable => values.where((s) => s.ready);
 
+  /// What the dog needs from the shop to walk here, if anything. Christmas
+  /// Town is snowy, so it takes the winter outfit.
+  ShopItem? get needs => this == christmasTown ? ShopItem.winterOutfit : null;
+
   static Scene byName(String? name) => values.firstWhere(
     (s) => s.name == name && s.ready,
     orElse: () => pineLake,
@@ -342,10 +347,15 @@ class Stage {
     WalkLength length = WalkLength.normal,
     math.Random? rng,
   }) {
-    final ready = Scene.playable.toList();
+    // A scene the dog can't walk yet (no winter outfit) falls back to
+    // Pine Lake, so the alarm always has a walk that turns it off.
+    final ready = Scene.playable.where(Wardrobe.canWalk).toList();
+    final named = Scene.byName(walk);
     final scene = walk == random
         ? ready[(rng ?? math.Random()).nextInt(ready.length)]
-        : Scene.byName(walk);
+        : Wardrobe.canWalk(named)
+            ? named
+            : Scene.pineLake;
     if (length == WalkLength.normal) return of(scene).first;
     return Stage._(scene, StageKind.alarm, const [], 0, length);
   }

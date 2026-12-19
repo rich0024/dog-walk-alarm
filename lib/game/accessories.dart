@@ -6,25 +6,24 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'breeds.dart';
 import 'stages.dart';
+import 'wardrobe.dart';
 
-/// Things the dog can wear, unlocked by stars earned on the stages. Each
+/// Things the dog can wear, bought with stars in the shop. Each
 /// one is a see-through sheet per breed, drawn over the dog's own sheet,
 /// so it moves with every frame. Scenes with an outfit (Christmas Town)
 /// leave it off.
 enum Accessory {
-  none('Nothing', 0),
-  bandana('Red bandana', 3),
-  bowTie('Purple bow tie', 12),
-  flowers('Flower collar', 24);
+  none('Nothing'),
+  bandana('Red bandana'),
+  bowTie('Purple bow tie'),
+  flowers('Flower collar');
 
-  const Accessory(this.label, this.stars);
+  const Accessory(this.label);
 
   final String label;
 
-  /// Stars needed, over all the stages, to wear it.
-  final int stars;
-
-  bool unlockedWith(int total) => total >= stars;
+  /// Whether the player has it to wear.
+  bool get owned => this == none || Wardrobe.owns(ShopItem.forAccessory(this)!);
 
   /// The overlay for the dog's image [rel], or null when nothing is
   /// drawn over it. Sleeping and waking keep the collar off.
@@ -47,7 +46,8 @@ enum Accessory {
   static Future<void> load() async {
     try {
       final p = await SharedPreferences.getInstance();
-      current.value = byName(p.getString(_key));
+      final a = byName(p.getString(_key));
+      current.value = a.owned ? a : none;
     } catch (_) {
       // Nothing saved: the dog wears nothing.
     }
@@ -65,12 +65,14 @@ enum Accessory {
 }
 
 /// The dog's image [rel] in the current scene, with what it wears drawn
-/// on. Combined images are cached like any other.
-Future<Image> dogImage(String rel, {Breed? breed}) async {
+/// on. [wear] and [scene] try something else on, for the shop preview.
+/// Combined images are cached like any other.
+Future<Image> dogImage(String rel,
+    {Breed? breed, Accessory? wear, Scene? scene}) async {
   final b = breed ?? Breed.current.value;
-  final scene = Scene.current;
-  final base = scene.image(rel, b);
-  final over = Accessory.current.value.overlay(rel, b, scene);
+  final sc = scene ?? Scene.current;
+  final base = sc.image(rel, b);
+  final over = (wear ?? Accessory.current.value).overlay(rel, b, sc);
   if (over == null) return Flame.images.load(base);
   final key = '$base+$over';
   if (Flame.images.containsKey(key)) return Flame.images.fromCache(key);
