@@ -78,6 +78,9 @@ flutter:
     - assets/images/scenes/christmasTown/props/
     - assets/images/scenes/cottageGarden/backgrounds/
     - assets/images/scenes/cottageGarden/obstacles/
+    - assets/images/scenes/lighthouseCove/backgrounds/
+    - assets/images/scenes/lighthouseCove/obstacles/
+    - assets/images/scenes/lighthouseCove/props/
     - assets/images/ui/components/
     - assets/images/ui/icons/
     - assets/audio/alarms/

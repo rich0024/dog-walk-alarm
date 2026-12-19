@@ -87,7 +87,12 @@ enum Scene {
     music: 'music_garden_loop',
     art: _garden,
   ),
-  lighthouseCove('Lighthouse Cove');
+  lighthouseCove(
+    'Lighthouse Cove',
+    ready: true,
+    music: 'music_cove_loop',
+    art: _reskin,
+  );
 
   const Scene(
     this.label, {
@@ -393,6 +398,40 @@ class Stage {
         _Stretch(Section.pinecones, 4),
         _Stretch(Section.stumps, 4),
       ], 53),
+    ],
+    Scene.lighthouseCove: [
+      Stage._(Scene.lighthouseCove, StageKind.alarm, const [], 0),
+      Stage._(Scene.lighthouseCove, StageKind.easy, const [
+        _Puddle(PuddleSize.small),
+        _Stretch(Section.drips, 0),
+        _Puddle(PuddleSize.medium),
+        _Stretch(Section.pinecones, 0),
+        _Puddle(PuddleSize.large),
+        _Stretch(Section.drips, 1),
+        _Puddle(PuddleSize.small),
+        _Stretch(Section.pinecones, 1),
+        _Puddle(PuddleSize.medium),
+        _Stretch(Section.pinecones, 2),
+        _Puddle(PuddleSize.large),
+      ], 61),
+      Stage._(Scene.lighthouseCove, StageKind.hard, const [
+        _Stretch(Section.pinecones, 2),
+        _Stretch(Section.groundhog, 2),
+        _Puddle(PuddleSize.medium),
+        _Stretch(Section.frogs, 2),
+        _Stretch(Section.stones, 2),
+        _Stretch(Section.drips, 3),
+        _Puddle(PuddleSize.large),
+        _Stretch(Section.stumps, 3),
+        _Stretch(Section.groundhog, 4),
+        _Puddle(PuddleSize.medium),
+        _Stretch(Section.frogs, 4),
+        _Stretch(Section.pinecones, 4),
+        _Stretch(Section.stones, 4),
+        _Puddle(PuddleSize.large),
+        _Stretch(Section.drips, 4),
+        _Stretch(Section.stumps, 4),
+      ], 67),
     ],
   };
 }

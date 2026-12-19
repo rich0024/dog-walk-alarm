@@ -52,7 +52,7 @@ void main() {
       expect(stages.map((s) => s.kind), StageKind.values);
       expect(stages.first.metres, Course.meters);
     }
-    expect(Stage.of(Scene.lighthouseCove), isEmpty);
+    expect(Scene.playable.length, Scene.values.length);
   });
 
   for (final stage in Stage.all) {
@@ -136,7 +136,7 @@ void main() {
   test('alarm walks use the chosen scene, or a ready one for random', () {
     expect(Stage.forAlarm('pineLake').kind, StageKind.alarm);
     expect(Stage.forAlarm('harvestOrchard').scene, Scene.harvestOrchard);
-    expect(Stage.forAlarm('lighthouseCove').scene, Scene.pineLake);
+    expect(Stage.forAlarm('somewhere').scene, Scene.pineLake);
     expect(Stage.forAlarm(Stage.random).scene.ready, isTrue);
   });
 
