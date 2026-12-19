@@ -125,13 +125,8 @@ enum Item {
 
   bool get recolored => hue != 0 || light != 0;
 
-  /// Breeds with art for it so far.
-  Set<Breed> get breeds => switch (art) {
-        bandana || bowTie || flowers || stripedTee || fairIsle || snowBoots ||
-        beanie || tennisBall || teddy =>
-          Breed.values.toSet(),
-        _ => const {Breed.bichon},
-      };
+  /// Breeds with art for it. Every design has art for every dog now.
+  Set<Breed> get breeds => Breed.values.toSet();
 
   bool fits(Breed b) => breeds.contains(b);
 

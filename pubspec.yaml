@@ -129,6 +129,18 @@ flutter:
     - assets/images/accessories/beanie/villageDog/obstacles/
     - assets/images/accessories/bone/bichon/anim/
     - assets/images/accessories/bone/bichon/obstacles/
+    - assets/images/accessories/bone/blackLab/anim/
+    - assets/images/accessories/bone/blackLab/obstacles/
+    - assets/images/accessories/bone/corgi/anim/
+    - assets/images/accessories/bone/corgi/obstacles/
+    - assets/images/accessories/bone/dachshund/anim/
+    - assets/images/accessories/bone/dachshund/obstacles/
+    - assets/images/accessories/bone/golden/anim/
+    - assets/images/accessories/bone/golden/obstacles/
+    - assets/images/accessories/bone/pomsky/anim/
+    - assets/images/accessories/bone/pomsky/obstacles/
+    - assets/images/accessories/bone/villageDog/anim/
+    - assets/images/accessories/bone/villageDog/obstacles/
     - assets/images/accessories/bowTie/bichon/anim/
     - assets/images/accessories/bowTie/bichon/obstacles/
     - assets/images/accessories/bowTie/blackLab/anim/
@@ -145,10 +157,46 @@ flutter:
     - assets/images/accessories/bowTie/villageDog/obstacles/
     - assets/images/accessories/bunny/bichon/anim/
     - assets/images/accessories/bunny/bichon/obstacles/
+    - assets/images/accessories/bunny/blackLab/anim/
+    - assets/images/accessories/bunny/blackLab/obstacles/
+    - assets/images/accessories/bunny/corgi/anim/
+    - assets/images/accessories/bunny/corgi/obstacles/
+    - assets/images/accessories/bunny/dachshund/anim/
+    - assets/images/accessories/bunny/dachshund/obstacles/
+    - assets/images/accessories/bunny/golden/anim/
+    - assets/images/accessories/bunny/golden/obstacles/
+    - assets/images/accessories/bunny/pomsky/anim/
+    - assets/images/accessories/bunny/pomsky/obstacles/
+    - assets/images/accessories/bunny/villageDog/anim/
+    - assets/images/accessories/bunny/villageDog/obstacles/
     - assets/images/accessories/cap/bichon/anim/
     - assets/images/accessories/cap/bichon/obstacles/
+    - assets/images/accessories/cap/blackLab/anim/
+    - assets/images/accessories/cap/blackLab/obstacles/
+    - assets/images/accessories/cap/corgi/anim/
+    - assets/images/accessories/cap/corgi/obstacles/
+    - assets/images/accessories/cap/dachshund/anim/
+    - assets/images/accessories/cap/dachshund/obstacles/
+    - assets/images/accessories/cap/golden/anim/
+    - assets/images/accessories/cap/golden/obstacles/
+    - assets/images/accessories/cap/pomsky/anim/
+    - assets/images/accessories/cap/pomsky/obstacles/
+    - assets/images/accessories/cap/villageDog/anim/
+    - assets/images/accessories/cap/villageDog/obstacles/
     - assets/images/accessories/duck/bichon/anim/
     - assets/images/accessories/duck/bichon/obstacles/
+    - assets/images/accessories/duck/blackLab/anim/
+    - assets/images/accessories/duck/blackLab/obstacles/
+    - assets/images/accessories/duck/corgi/anim/
+    - assets/images/accessories/duck/corgi/obstacles/
+    - assets/images/accessories/duck/dachshund/anim/
+    - assets/images/accessories/duck/dachshund/obstacles/
+    - assets/images/accessories/duck/golden/anim/
+    - assets/images/accessories/duck/golden/obstacles/
+    - assets/images/accessories/duck/pomsky/anim/
+    - assets/images/accessories/duck/pomsky/obstacles/
+    - assets/images/accessories/duck/villageDog/anim/
+    - assets/images/accessories/duck/villageDog/obstacles/
     - assets/images/accessories/fairIsle/bichon/anim/
     - assets/images/accessories/fairIsle/bichon/obstacles/
     - assets/images/accessories/fairIsle/blackLab/anim/
@@ -165,6 +213,18 @@ flutter:
     - assets/images/accessories/fairIsle/villageDog/obstacles/
     - assets/images/accessories/flowerCrown/bichon/anim/
     - assets/images/accessories/flowerCrown/bichon/obstacles/
+    - assets/images/accessories/flowerCrown/blackLab/anim/
+    - assets/images/accessories/flowerCrown/blackLab/obstacles/
+    - assets/images/accessories/flowerCrown/corgi/anim/
+    - assets/images/accessories/flowerCrown/corgi/obstacles/
+    - assets/images/accessories/flowerCrown/dachshund/anim/
+    - assets/images/accessories/flowerCrown/dachshund/obstacles/
+    - assets/images/accessories/flowerCrown/golden/anim/
+    - assets/images/accessories/flowerCrown/golden/obstacles/
+    - assets/images/accessories/flowerCrown/pomsky/anim/
+    - assets/images/accessories/flowerCrown/pomsky/obstacles/
+    - assets/images/accessories/flowerCrown/villageDog/anim/
+    - assets/images/accessories/flowerCrown/villageDog/obstacles/
     - assets/images/accessories/flowers/bichon/anim/
     - assets/images/accessories/flowers/bichon/obstacles/
     - assets/images/accessories/flowers/blackLab/anim/
@@ -181,20 +241,116 @@ flutter:
     - assets/images/accessories/flowers/villageDog/obstacles/
     - assets/images/accessories/frisbee/bichon/anim/
     - assets/images/accessories/frisbee/bichon/obstacles/
+    - assets/images/accessories/frisbee/blackLab/anim/
+    - assets/images/accessories/frisbee/blackLab/obstacles/
+    - assets/images/accessories/frisbee/corgi/anim/
+    - assets/images/accessories/frisbee/corgi/obstacles/
+    - assets/images/accessories/frisbee/dachshund/anim/
+    - assets/images/accessories/frisbee/dachshund/obstacles/
+    - assets/images/accessories/frisbee/golden/anim/
+    - assets/images/accessories/frisbee/golden/obstacles/
+    - assets/images/accessories/frisbee/pomsky/anim/
+    - assets/images/accessories/frisbee/pomsky/obstacles/
+    - assets/images/accessories/frisbee/villageDog/anim/
+    - assets/images/accessories/frisbee/villageDog/obstacles/
     - assets/images/accessories/hawaiian/bichon/anim/
     - assets/images/accessories/hawaiian/bichon/obstacles/
+    - assets/images/accessories/hawaiian/blackLab/anim/
+    - assets/images/accessories/hawaiian/blackLab/obstacles/
+    - assets/images/accessories/hawaiian/corgi/anim/
+    - assets/images/accessories/hawaiian/corgi/obstacles/
+    - assets/images/accessories/hawaiian/dachshund/anim/
+    - assets/images/accessories/hawaiian/dachshund/obstacles/
+    - assets/images/accessories/hawaiian/golden/anim/
+    - assets/images/accessories/hawaiian/golden/obstacles/
+    - assets/images/accessories/hawaiian/pomsky/anim/
+    - assets/images/accessories/hawaiian/pomsky/obstacles/
+    - assets/images/accessories/hawaiian/villageDog/anim/
+    - assets/images/accessories/hawaiian/villageDog/obstacles/
     - assets/images/accessories/hoodie/bichon/anim/
     - assets/images/accessories/hoodie/bichon/obstacles/
+    - assets/images/accessories/hoodie/blackLab/anim/
+    - assets/images/accessories/hoodie/blackLab/obstacles/
+    - assets/images/accessories/hoodie/corgi/anim/
+    - assets/images/accessories/hoodie/corgi/obstacles/
+    - assets/images/accessories/hoodie/dachshund/anim/
+    - assets/images/accessories/hoodie/dachshund/obstacles/
+    - assets/images/accessories/hoodie/golden/anim/
+    - assets/images/accessories/hoodie/golden/obstacles/
+    - assets/images/accessories/hoodie/pomsky/anim/
+    - assets/images/accessories/hoodie/pomsky/obstacles/
+    - assets/images/accessories/hoodie/villageDog/anim/
+    - assets/images/accessories/hoodie/villageDog/obstacles/
     - assets/images/accessories/partyHat/bichon/anim/
     - assets/images/accessories/partyHat/bichon/obstacles/
+    - assets/images/accessories/partyHat/blackLab/anim/
+    - assets/images/accessories/partyHat/blackLab/obstacles/
+    - assets/images/accessories/partyHat/corgi/anim/
+    - assets/images/accessories/partyHat/corgi/obstacles/
+    - assets/images/accessories/partyHat/dachshund/anim/
+    - assets/images/accessories/partyHat/dachshund/obstacles/
+    - assets/images/accessories/partyHat/golden/anim/
+    - assets/images/accessories/partyHat/golden/obstacles/
+    - assets/images/accessories/partyHat/pomsky/anim/
+    - assets/images/accessories/partyHat/pomsky/obstacles/
+    - assets/images/accessories/partyHat/villageDog/anim/
+    - assets/images/accessories/partyHat/villageDog/obstacles/
     - assets/images/accessories/raincoat/bichon/anim/
     - assets/images/accessories/raincoat/bichon/obstacles/
+    - assets/images/accessories/raincoat/blackLab/anim/
+    - assets/images/accessories/raincoat/blackLab/obstacles/
+    - assets/images/accessories/raincoat/corgi/anim/
+    - assets/images/accessories/raincoat/corgi/obstacles/
+    - assets/images/accessories/raincoat/dachshund/anim/
+    - assets/images/accessories/raincoat/dachshund/obstacles/
+    - assets/images/accessories/raincoat/golden/anim/
+    - assets/images/accessories/raincoat/golden/obstacles/
+    - assets/images/accessories/raincoat/pomsky/anim/
+    - assets/images/accessories/raincoat/pomsky/obstacles/
+    - assets/images/accessories/raincoat/villageDog/anim/
+    - assets/images/accessories/raincoat/villageDog/obstacles/
     - assets/images/accessories/rope/bichon/anim/
     - assets/images/accessories/rope/bichon/obstacles/
+    - assets/images/accessories/rope/blackLab/anim/
+    - assets/images/accessories/rope/blackLab/obstacles/
+    - assets/images/accessories/rope/corgi/anim/
+    - assets/images/accessories/rope/corgi/obstacles/
+    - assets/images/accessories/rope/dachshund/anim/
+    - assets/images/accessories/rope/dachshund/obstacles/
+    - assets/images/accessories/rope/golden/anim/
+    - assets/images/accessories/rope/golden/obstacles/
+    - assets/images/accessories/rope/pomsky/anim/
+    - assets/images/accessories/rope/pomsky/obstacles/
+    - assets/images/accessories/rope/villageDog/anim/
+    - assets/images/accessories/rope/villageDog/obstacles/
     - assets/images/accessories/rugby/bichon/anim/
     - assets/images/accessories/rugby/bichon/obstacles/
+    - assets/images/accessories/rugby/blackLab/anim/
+    - assets/images/accessories/rugby/blackLab/obstacles/
+    - assets/images/accessories/rugby/corgi/anim/
+    - assets/images/accessories/rugby/corgi/obstacles/
+    - assets/images/accessories/rugby/dachshund/anim/
+    - assets/images/accessories/rugby/dachshund/obstacles/
+    - assets/images/accessories/rugby/golden/anim/
+    - assets/images/accessories/rugby/golden/obstacles/
+    - assets/images/accessories/rugby/pomsky/anim/
+    - assets/images/accessories/rugby/pomsky/obstacles/
+    - assets/images/accessories/rugby/villageDog/anim/
+    - assets/images/accessories/rugby/villageDog/obstacles/
     - assets/images/accessories/santaHat/bichon/anim/
     - assets/images/accessories/santaHat/bichon/obstacles/
+    - assets/images/accessories/santaHat/blackLab/anim/
+    - assets/images/accessories/santaHat/blackLab/obstacles/
+    - assets/images/accessories/santaHat/corgi/anim/
+    - assets/images/accessories/santaHat/corgi/obstacles/
+    - assets/images/accessories/santaHat/dachshund/anim/
+    - assets/images/accessories/santaHat/dachshund/obstacles/
+    - assets/images/accessories/santaHat/golden/anim/
+    - assets/images/accessories/santaHat/golden/obstacles/
+    - assets/images/accessories/santaHat/pomsky/anim/
+    - assets/images/accessories/santaHat/pomsky/obstacles/
+    - assets/images/accessories/santaHat/villageDog/anim/
+    - assets/images/accessories/santaHat/villageDog/obstacles/
     - assets/images/accessories/snowBoots/bichon/anim/
     - assets/images/accessories/snowBoots/bichon/obstacles/
     - assets/images/accessories/snowBoots/blackLab/anim/
@@ -225,6 +381,18 @@ flutter:
     - assets/images/accessories/stripedTee/villageDog/obstacles/
     - assets/images/accessories/sunHat/bichon/anim/
     - assets/images/accessories/sunHat/bichon/obstacles/
+    - assets/images/accessories/sunHat/blackLab/anim/
+    - assets/images/accessories/sunHat/blackLab/obstacles/
+    - assets/images/accessories/sunHat/corgi/anim/
+    - assets/images/accessories/sunHat/corgi/obstacles/
+    - assets/images/accessories/sunHat/dachshund/anim/
+    - assets/images/accessories/sunHat/dachshund/obstacles/
+    - assets/images/accessories/sunHat/golden/anim/
+    - assets/images/accessories/sunHat/golden/obstacles/
+    - assets/images/accessories/sunHat/pomsky/anim/
+    - assets/images/accessories/sunHat/pomsky/obstacles/
+    - assets/images/accessories/sunHat/villageDog/anim/
+    - assets/images/accessories/sunHat/villageDog/obstacles/
     - assets/images/accessories/teddy/bichon/anim/
     - assets/images/accessories/teddy/bichon/obstacles/
     - assets/images/accessories/teddy/blackLab/anim/
