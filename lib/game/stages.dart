@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'breeds.dart';
 import 'course.dart';
 import 'obstacles.dart';
 import 'stretches.dart';
@@ -155,8 +156,18 @@ enum Scene {
     lighthouseCove => 'pool_float',
   };
 
-  /// Where image [rel] comes from in this scene.
-  String image(String rel) => art.contains(rel) ? 'scenes/$name/$rel' : rel;
+  /// Where image [rel] comes from in this scene, for [breed] (the
+  /// chosen dog by default).
+  String image(String rel, [Breed? breed]) => (breed ?? Breed.current.value)
+      .image(rel, art.contains(rel) ? 'scenes/$name/$rel' : null);
+
+  /// The picture of this place on the menus, with the chosen dog in it.
+  String get thumbnail {
+    final b = Breed.current.value;
+    return b == Breed.bichon
+        ? 'assets/images/scenes/$name.jpg'
+        : 'assets/images/dogs/${b.name}/scenes/$name.jpg';
+  }
 
   /// The scene being walked. The scenery and obstacles load their
   /// images through it, so a walk is set up by setting this first.

@@ -81,6 +81,16 @@ flutter:
     - assets/images/scenes/lighthouseCove/backgrounds/
     - assets/images/scenes/lighthouseCove/obstacles/
     - assets/images/scenes/lighthouseCove/props/
+    - assets/images/dogs/pomsky/anim/
+    - assets/images/dogs/pomsky/scenes/
+    - assets/images/dogs/pomsky/obstacles/
+    - assets/images/dogs/pomsky/scenes/christmasTown/anim/
+    - assets/images/dogs/pomsky/scenes/christmasTown/obstacles/
+    - assets/images/dogs/villageDog/anim/
+    - assets/images/dogs/villageDog/scenes/
+    - assets/images/dogs/villageDog/obstacles/
+    - assets/images/dogs/villageDog/scenes/christmasTown/anim/
+    - assets/images/dogs/villageDog/scenes/christmasTown/obstacles/
     - assets/images/ui/components/
     - assets/images/ui/icons/
     - assets/audio/alarms/

@@ -10,6 +10,7 @@ import '../widgets/dog_sprite.dart';
 import '../widgets/pill_button.dart';
 import '../widgets/scene_background.dart';
 import 'alarm_editor.dart';
+import 'dog_picker_screen.dart';
 import 'format.dart';
 import 'walks_screen.dart';
 
@@ -67,6 +68,15 @@ class _AlarmListScreenState extends State<AlarmListScreen> {
                 Row(
                   children: [
                     Expanded(child: Text('Alarms', style: nunito(34, 800))),
+                    _RoundIconButton(
+                      icon: 'icon_paw',
+                      tooltip: 'Your dog',
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                            builder: (_) => const DogPickerScreen()),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
                     _RoundIconButton(
                       icon: 'icon_plus',
                       tooltip: 'Add alarm',

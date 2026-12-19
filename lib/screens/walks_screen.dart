@@ -95,7 +95,7 @@ class _SceneCard extends StatelessWidget {
               child: Opacity(
                 opacity: scene.ready ? 1 : 0.55,
                 child: Image.asset(
-                  'assets/images/scenes/${scene.name}.jpg',
+                  scene.thumbnail,
                   fit: BoxFit.cover,
                 ),
               ),
@@ -188,7 +188,7 @@ class _StagesScreenState extends State<StagesScreen> {
           ClipRRect(
             borderRadius: BorderRadius.circular(22),
             child: Image.asset(
-              'assets/images/scenes/${widget.scene.name}.jpg',
+              widget.scene.thumbnail,
               fit: BoxFit.cover,
             ),
           ),

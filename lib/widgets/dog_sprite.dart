@@ -3,14 +3,19 @@ import 'package:flame/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../game/anim_atlas.dart';
+import '../game/breeds.dart';
 
-/// Plays one of the bichon animations as a normal Flutter widget.
+/// Plays one of the dog's animations as a normal Flutter widget. Shows
+/// the chosen dog, and swaps when the choice changes, unless [breed] is
+/// given.
 class DogSprite extends StatefulWidget {
-  const DogSprite(this.name, {super.key, required this.height, this.loop});
+  const DogSprite(this.name,
+      {super.key, required this.height, this.loop, this.breed});
 
   final String name;
   final double height;
   final bool? loop;
+  final Breed? breed;
 
   @override
   State<DogSprite> createState() => _DogSpriteState();
@@ -24,19 +29,35 @@ class _DogSpriteState extends State<DogSprite> {
   @override
   void initState() {
     super.initState();
+    Breed.current.addListener(_onBreed);
     _load();
   }
 
   @override
+  void dispose() {
+    Breed.current.removeListener(_onBreed);
+    super.dispose();
+  }
+
+  void _onBreed() {
+    if (widget.breed == null) _load();
+  }
+
+  Breed get _breed => widget.breed ?? Breed.current.value;
+
+  @override
   void didUpdateWidget(DogSprite old) {
     super.didUpdateWidget(old);
-    if (old.name != widget.name) _load();
+    if (old.name != widget.name || old.breed != widget.breed) _load();
   }
 
   Future<void> _load() async {
+    final breed = _breed;
     final atlas = await AnimAtlas.load();
     final info = atlas.info[widget.name]!;
-    final anim = await atlas.animation(widget.name, loop: widget.loop);
+    final anim =
+        await atlas.animation(widget.name, loop: widget.loop, breed: breed);
+    if (breed != _breed) return;
     if (!mounted) return;
     setState(() {
       _aspect = info.frameW / info.frameH;
@@ -53,7 +74,7 @@ class _DogSpriteState extends State<DogSprite> {
     return SizedBox.fromSize(
       size: size,
       child: SpriteAnimationWidget(
-        key: ValueKey(widget.name),
+        key: ValueKey('${_breed.name}/${widget.name}'),
         animation: anim,
         animationTicker: _ticker!,
       ),

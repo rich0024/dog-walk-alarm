@@ -4,6 +4,7 @@ import 'package:flame/components.dart';
 import 'package:flame/flame.dart';
 import 'package:flutter/services.dart';
 
+import 'breeds.dart';
 import 'stages.dart';
 
 /// One animation from assets/images/anim.json (written by
@@ -58,9 +59,11 @@ class AnimAtlas {
   Future<void> preload(Iterable<String> names) =>
       Future.wait([for (final n in names) Flame.images.load(Scene.current.image(info[n]!.image))]);
 
-  Future<SpriteAnimation> animation(String name, {bool? loop}) async {
+  /// [breed] defaults to the chosen dog.
+  Future<SpriteAnimation> animation(String name,
+      {bool? loop, Breed? breed}) async {
     final a = info[name]!;
-    final image = await Flame.images.load(Scene.current.image(a.image));
+    final image = await Flame.images.load(Scene.current.image(a.image, breed));
     final size = Vector2(a.frameW, a.frameH);
     return SpriteAnimation.variableSpriteList(
       [

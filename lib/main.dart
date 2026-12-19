@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app.dart';
+import 'game/breeds.dart';
 import 'services/alarm_controller.dart';
 import 'services/alarm_platform.dart';
 import 'services/alarm_store.dart';
@@ -27,5 +28,6 @@ Future<void> main() async {
     platform: createPlatformAlarms(),
   );
   await controller.load();
+  await Breed.load();
   runApp(DogWalkApp(controller: controller));
 }
