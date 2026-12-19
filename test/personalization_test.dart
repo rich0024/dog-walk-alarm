@@ -12,12 +12,12 @@ void main() {
   test('the shop trades stars for items once', () async {
     SharedPreferences.setMockInitialValues({});
     Wardrobe.reset(balance: 7);
-    expect(Accessory.bandana.owned, isFalse);
-    expect(await Wardrobe.buy(ShopItem.bowTie), isFalse); // costs 10
-    expect(await Wardrobe.buy(ShopItem.bandana), isTrue);
-    expect(Wardrobe.stars.value, 7 - ShopItem.bandana.price);
-    expect(Accessory.bandana.owned, isTrue);
-    expect(await Wardrobe.buy(ShopItem.bandana), isFalse); // already owned
+    expect(Wardrobe.owns(Item.bandana), isFalse);
+    expect(await Wardrobe.buy(Item.bowTie), isFalse); // costs 10
+    expect(await Wardrobe.buy(Item.bandana), isTrue);
+    expect(Wardrobe.stars.value, 7 - Item.bandana.price);
+    expect(Wardrobe.owns(Item.bandana), isTrue);
+    expect(await Wardrobe.buy(Item.bandana), isFalse); // already owned
     await Wardrobe.earn(3);
     expect(Wardrobe.stars.value, 5);
   });
@@ -48,25 +48,25 @@ void main() {
       expect(Stage.forAlarm(Stage.random, rng: math.Random(i)).scene,
           isNot(Scene.christmasTown));
     }
-    Wardrobe.reset(items: {ShopItem.winterOutfit});
+    Wardrobe.reset(items: {Item.snowBoots});
     expect(Stage.forAlarm('christmasTown').scene, Scene.christmasTown);
     Wardrobe.reset();
   });
 
-  test('accessory overlays cover the dog sheets but not sleep or wake', () {
+  test('item overlays cover the dog sheets but not sleep or wake', () {
     const s = Scene.pineLake;
-    expect(Accessory.bandana.overlay('anim/walk.png', Breed.corgi, s),
+    expect(Item.bandana.overlay('anim/walk.png', Breed.corgi, s),
         'accessories/bandana/corgi/anim/walk.png');
-    expect(Accessory.bandana.overlay('anim/sleep.png', Breed.corgi, s), isNull);
-    expect(Accessory.none.overlay('anim/walk.png', Breed.corgi, s), isNull);
+    expect(Item.bandana.overlay('anim/sleep.png', Breed.corgi, s), isNull);
+    expect(Item.teddy.overlay('anim/walk.png', Breed.bichon, s),
+        'accessories/teddy/bichon/anim/walk.png');
   });
 
-  test('Christmas outfit frames get no accessory overlay', () {
-    final rel = Scene.christmasTown.art.firstWhere((r) => r.startsWith('anim/'),
-        orElse: () => '');
-    if (rel.isEmpty) return;
-    expect(Accessory.bowTie.overlay(rel, Breed.bichon, Scene.christmasTown),
-        isNull);
+  test('one item per slot, and snowy walks add the boots', () {
+    final o = <Slot, Item>{Slot.neck: Item.bandana, Slot.toy: Item.teddy};
+    expect({...o, Item.bowTie.slot: Item.bowTie}[Slot.neck], Item.bowTie);
+    expect(Wearing.inScene(o, Scene.christmasTown)[Slot.feet], Item.snowBoots);
+    expect(Wearing.inScene(o, Scene.pineLake).containsKey(Slot.feet), isFalse);
   });
 
   test('widget text names the day and the dog', () {

@@ -9,20 +9,21 @@ import '../widgets/dog_sprite.dart';
 import '../widgets/pill_button.dart';
 
 /// Trade stars for things the dog wears. Tapping an item tries it on the
-/// dog at the top, so you can see it before you buy, and every trade
-/// asks first.
+/// dog at the top, with everything else it has on, so you can see it
+/// before you buy, and every trade asks first.
 class ShopScreen extends StatefulWidget {
   const ShopScreen({super.key, this.focus});
 
   /// The item to show first, e.g. the winter outfit from Christmas Town.
-  final ShopItem? focus;
+  final Item? focus;
 
   @override
   State<ShopScreen> createState() => _ShopScreenState();
 }
 
 class _ShopScreenState extends State<ShopScreen> {
-  late ShopItem _item = widget.focus ?? ShopItem.values.first;
+  late Item _item = widget.focus ??
+      Item.values.firstWhere((i) => i.fits(Breed.current.value));
 
   Future<void> _trade() async {
     final item = _item;
@@ -51,14 +52,13 @@ class _ShopScreenState extends State<ShopScreen> {
       ),
     );
     if (ok != true || !await Wardrobe.buy(item)) return;
-    final a = item.accessory;
-    if (a != null) await Accessory.choose(a);
+    await Wearing.putOn(item);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(a != null
-          ? '${Breed.called(capital: true)} is wearing the ${item.label}!'
-          : 'Christmas Town is open. ${Breed.called(capital: true)} '
-              'will wear the outfit in the snow.'),
+      content: Text(item == Item.snowBoots
+          ? 'Christmas Town is open! ${Breed.called(capital: true)} '
+              'puts the boots on in the snow.'
+          : '${Breed.called(capital: true)} is wearing the ${item.label}!'),
     ));
   }
 
@@ -87,7 +87,7 @@ class _ShopScreenState extends State<ShopScreen> {
       ),
       body: AnimatedBuilder(
         animation: Listenable.merge(
-            [Wardrobe.stars, Wardrobe.owned, Accessory.current]),
+            [Wardrobe.stars, Wardrobe.owned, Wearing.current]),
         // The preview stays put while the items scroll under it.
         builder: (context, _) => Column(children: [
           Padding(
@@ -102,13 +102,21 @@ class _ShopScreenState extends State<ShopScreen> {
             child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
           children: [
-            for (final i in ShopItem.values) ...[
-              _ItemCard(
-                item: i,
-                selected: i == _item,
-                onTap: () => setState(() => _item = i),
+            for (final slot in Slot.values) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 6, 0, 8),
+                child: Text(slot.label,
+                    style: nunito(16, 800, color: Palette.muted)),
               ),
-              const SizedBox(height: 12),
+              for (final i in Item.values.where(
+                  (i) => i.slot == slot && i.fits(Breed.current.value))) ...[
+                _ItemCard(
+                  item: i,
+                  selected: i == _item,
+                  onTap: () => setState(() => _item = i),
+                ),
+                const SizedBox(height: 12),
+              ],
             ],
             const SizedBox(height: 4),
             Text(
@@ -130,11 +138,10 @@ class _ShopScreenState extends State<ShopScreen> {
 class _Preview extends StatelessWidget {
   const _Preview({required this.item});
 
-  final ShopItem item;
+  final Item item;
 
   @override
   Widget build(BuildContext context) {
-    final winter = item == ShopItem.winterOutfit;
     return Container(
       height: 210,
       width: double.infinity,
@@ -149,8 +156,8 @@ class _Preview extends StatelessWidget {
           DogSprite(
             'walk',
             height: 150,
-            wear: item.accessory ?? Accessory.none,
-            scene: winter ? Scene.christmasTown : Scene.pineLake,
+            wear: {...Wearing.current.value, item.slot: item},
+            scene: Scene.pineLake,
           ),
           Text('Trying on: ${item.label}',
               style: nunito(15, 700, color: Palette.muted)),
@@ -164,7 +171,7 @@ class _Preview extends StatelessWidget {
 class _Action extends StatelessWidget {
   const _Action({required this.item, required this.onTrade});
 
-  final ShopItem item;
+  final Item item;
   final VoidCallback onTrade;
 
   @override
@@ -188,21 +195,14 @@ class _Action extends StatelessWidget {
         ],
       ]);
     }
-    final a = item.accessory;
-    if (a == null) {
-      return Text(
-        'Yours! It goes on by itself in Christmas Town.',
-        textAlign: TextAlign.center,
-        style: nunito(16, 700),
-      );
-    }
-    final wearing = Accessory.current.value == a;
+    final wearing = Wearing.wears(item);
     return PillButton(
       label: wearing ? 'Take it off' : 'Wear it',
       icon: 'icon_check',
       primary: !wearing,
       height: 56,
-      onPressed: () => Accessory.choose(wearing ? Accessory.none : a),
+      onPressed: () =>
+          wearing ? Wearing.takeOff(item) : Wearing.putOn(item),
     );
   }
 }
@@ -211,15 +211,14 @@ class _ItemCard extends StatelessWidget {
   const _ItemCard(
       {required this.item, required this.selected, required this.onTap});
 
-  final ShopItem item;
+  final Item item;
   final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final owned = Wardrobe.owns(item);
-    final wearing = item.accessory != null &&
-        Accessory.current.value == item.accessory;
+    final wearing = Wearing.wears(item);
     return Semantics(
       button: true,
       selected: selected,
@@ -243,10 +242,8 @@ class _ItemCard extends StatelessWidget {
                 DogSprite(
                   'win',
                   height: 84,
-                  wear: item.accessory ?? Accessory.none,
-                  scene: item == ShopItem.winterOutfit
-                      ? Scene.christmasTown
-                      : Scene.pineLake,
+                  wear: {item.slot: item},
+                  scene: Scene.pineLake,
                 ),
                 const SizedBox(width: 6),
                 Expanded(

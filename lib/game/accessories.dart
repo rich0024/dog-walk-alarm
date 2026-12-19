@@ -8,58 +8,111 @@ import 'breeds.dart';
 import 'stages.dart';
 import 'wardrobe.dart';
 
-/// Things the dog can wear, bought with stars in the shop. Each
-/// one is a see-through sheet per breed, drawn over the dog's own sheet,
-/// so it moves with every frame. Scenes with an outfit (Christmas Town)
-/// leave it off.
-enum Accessory {
-  none('Nothing'),
-  bandana('Red bandana'),
-  bowTie('Purple bow tie'),
-  flowers('Flower collar');
+/// Where on the dog an item goes. The dog wears one item per slot, and
+/// they stack, drawn in this order (a toy on the back goes over a
+/// sweater, a hat over a bandana).
+enum Slot {
+  body('Clothes'),
+  feet('Boots'),
+  neck('Neck'),
+  head('Hats'),
+  toy('Toys');
 
-  const Accessory(this.label);
-
+  const Slot(this.label);
   final String label;
+}
 
-  /// Whether the player has it to wear.
-  bool get owned => this == none || Wardrobe.owns(ShopItem.forAccessory(this)!);
+/// Something the star shop sells. Each one is a see-through sheet per
+/// breed, drawn over the dog's own sheet so it moves with every frame.
+enum Item {
+  stripedTee(Slot.body, 'Striped tee', 'Red and white, for sunny walks', 8),
+  fairIsle(Slot.body, 'Fair Isle sweater', 'Snowflakes and a cosy collar', 12),
+  snowBoots(Slot.feet, 'Snow boots', 'Warm paws. Opens the snowy walks', 8),
+  bandana(Slot.neck, 'Red bandana', 'A classic, tied at the neck', 5),
+  blueBandana(Slot.neck, 'Blue bandana', 'Same knot, ocean blue', 5),
+  bowTie(Slot.neck, 'Purple bow tie', 'Dapper for the morning walk', 10),
+  flowers(Slot.neck, 'Flower collar', 'Pink and yellow blooms', 15),
+  beanie(Slot.head, 'Pompom beanie', 'Orange knit with a fluffy top', 6),
+  tennisBall(Slot.toy, 'Tennis ball', 'Carried proudly the whole way', 4),
+  teddy(Slot.toy, 'Teddy bear', 'A little friend riding along', 10);
 
-  /// The overlay for the dog's image [rel], or null when nothing is
-  /// drawn over it. Sleeping and waking keep the collar off.
+  const Item(this.slot, this.label, this.blurb, this.price);
+
+  final Slot slot;
+  final String label;
+  final String blurb;
+
+  /// Stars it costs.
+  final int price;
+
+  /// Breeds with art for it so far. Items made since the first set start
+  /// on the bichon and reach the other dogs as their art is made.
+  Set<Breed> get breeds => switch (this) {
+        bandana || blueBandana || bowTie || flowers => Breed.values.toSet(),
+        _ => const {Breed.bichon},
+      };
+
+  bool fits(Breed b) => breeds.contains(b);
+
+  /// The overlay for the dog's image [rel], or null when it isn't drawn
+  /// there. Sleeping and waking keep everything off.
   String? overlay(String rel, Breed breed, Scene scene) {
-    if (this == none) return null;
-    if (!Breed.art.contains(rel)) return null;
+    if (!fits(breed) || !Breed.art.contains(rel)) return null;
     if (rel == 'anim/sleep.png' || rel == 'anim/wake.png') return null;
     if (scene.art.contains(rel)) return null;
     return 'accessories/$name/${breed.name}/$rel';
   }
 
-  /// What the dog wears, everywhere in the app.
-  static final current = ValueNotifier<Accessory>(none);
+  static Item? byName(String? name) =>
+      values.where((i) => i.name == name).firstOrNull;
+}
 
-  static const _key = 'dog_accessory';
+/// What the dog wears: at most one item per slot.
+typedef Outfit = Map<Slot, Item>;
 
-  static Accessory byName(String? name) =>
-      values.firstWhere((a) => a.name == name, orElse: () => none);
+/// The dog's outfit, everywhere in the app.
+class Wearing {
+  Wearing._();
+
+  static final current = ValueNotifier<Outfit>(const {});
+
+  static const _key = 'dog_outfit';
+  static const _oldKey = 'dog_accessory';
+
+  static bool wears(Item i) => current.value[i.slot] == i;
+
+  /// What the dog has on in [scene]. Snowy walks always add the snow
+  /// boots, which the dog must own to walk there.
+  static Outfit inScene(Outfit o, Scene scene) =>
+      scene.needs == Item.snowBoots ? {...o, Slot.feet: Item.snowBoots} : o;
 
   static Future<void> load() async {
     try {
       final p = await SharedPreferences.getInstance();
-      final a = byName(p.getString(_key));
-      current.value = a.owned ? a : none;
+      final names = p.getStringList(_key) ??
+          [if (p.getString(_oldKey) case final String n) n];
+      current.value = {
+        for (final n in names)
+          if (Item.byName(n) case final Item i when Wardrobe.owns(i)) i.slot: i,
+      };
     } catch (_) {
       // Nothing saved: the dog wears nothing.
     }
   }
 
-  static Future<void> choose(Accessory a) async {
-    current.value = a;
+  /// Puts [i] on, replacing whatever was in its slot.
+  static Future<void> putOn(Item i) => _set({...current.value, i.slot: i});
+
+  static Future<void> takeOff(Item i) =>
+      _set({...current.value}..removeWhere((_, v) => v == i));
+
+  static Future<void> _set(Outfit o) async {
+    current.value = o;
     try {
       final p = await SharedPreferences.getInstance();
-      await p.setString(_key, a.name);
+      await p.setStringList(_key, [for (final i in o.values) i.name]);
     } catch (_) {
-      // The pick still holds until the app closes.
+      // The outfit still holds until the app closes.
     }
   }
 }
@@ -68,25 +121,28 @@ enum Accessory {
 /// on. [wear] and [scene] try something else on, for the shop preview.
 /// Combined images are cached like any other.
 Future<Image> dogImage(String rel,
-    {Breed? breed, Accessory? wear, Scene? scene}) async {
+    {Breed? breed, Outfit? wear, Scene? scene}) async {
   final b = breed ?? Breed.current.value;
   final sc = scene ?? Scene.current;
   final base = sc.image(rel, b);
-  final over = (wear ?? Accessory.current.value).overlay(rel, b, sc);
-  if (over == null) return Flame.images.load(base);
-  final key = '$base+$over';
+  final outfit = Wearing.inScene(wear ?? Wearing.current.value, sc);
+  final overs = [
+    for (final s in Slot.values)
+      if (outfit[s]?.overlay(rel, b, sc) case final String o) o,
+  ];
+  if (overs.isEmpty) return Flame.images.load(base);
+  final key = [base, ...overs].join('+');
   if (Flame.images.containsKey(key)) return Flame.images.fromCache(key);
   final a = await Flame.images.load(base);
-  final Image o;
-  try {
-    o = await Flame.images.load(over);
-  } catch (_) {
-    return a; // No overlay for this one: show the dog as it is.
-  }
   final rec = PictureRecorder();
-  Canvas(rec)
-    ..drawImage(a, Offset.zero, Paint())
-    ..drawImage(o, Offset.zero, Paint());
+  final canvas = Canvas(rec)..drawImage(a, Offset.zero, Paint());
+  for (final o in overs) {
+    try {
+      canvas.drawImage(await Flame.images.load(o), Offset.zero, Paint());
+    } catch (_) {
+      // No overlay for this one: leave it off.
+    }
+  }
   final img = await rec.endRecording().toImage(a.width, a.height);
   Flame.images.add(key, img);
   return img;

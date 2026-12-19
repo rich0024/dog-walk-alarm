@@ -5,35 +5,6 @@ import '../services/stage_records.dart';
 import 'accessories.dart';
 import 'stages.dart';
 
-/// Something the star shop sells: a thing to wear, or the winter outfit
-/// that lets the dog walk the snowy stages.
-enum ShopItem {
-  bandana('Red bandana', 'A classic, tied at the neck', 5),
-  bowTie('Purple bow tie', 'Dapper for the morning walk', 10),
-  flowers('Flower collar', 'Pink and yellow blooms', 15),
-  winterOutfit('Winter outfit', 'Sweater, scarf and boots for snowy walks', 8);
-
-  const ShopItem(this.label, this.blurb, this.price);
-
-  final String label;
-  final String blurb;
-
-  /// Stars it costs.
-  final int price;
-
-  /// What the dog wears once it's bought, or null for the winter outfit,
-  /// which goes on by itself in the snow.
-  Accessory? get accessory => switch (this) {
-        bandana => Accessory.bandana,
-        bowTie => Accessory.bowTie,
-        flowers => Accessory.flowers,
-        winterOutfit => null,
-      };
-
-  static ShopItem? forAccessory(Accessory a) =>
-      values.where((i) => i.accessory == a).firstOrNull;
-}
-
 /// The player's stars and what they've bought with them, kept on the
 /// phone. A stage pays in the stars of a better result than before; an
 /// alarm walk pays its stars every morning, up to [alarmDailyMax] a day.
@@ -42,7 +13,7 @@ class Wardrobe {
   Wardrobe._();
 
   static final stars = ValueNotifier<int>(0);
-  static final owned = ValueNotifier<Set<ShopItem>>(const {});
+  static final owned = ValueNotifier<Set<Item>>(const {});
 
   static const _starsKey = 'star_balance';
   static const _ownedKey = 'owned_items';
@@ -58,10 +29,10 @@ class Wardrobe {
 
   static String _day(DateTime t) => '${t.year}-${t.month}-${t.day}';
 
-  static bool owns(ShopItem i) => owned.value.contains(i);
+  static bool owns(Item i) => owned.value.contains(i);
 
-  /// Whether the dog may walk [scene]: Christmas Town needs the winter
-  /// outfit.
+  /// Whether the dog may walk [scene]: snowy Christmas Town needs the
+  /// snow boots.
   static bool canWalk(Scene scene) =>
       scene.needs == null || owns(scene.needs!);
 
@@ -81,7 +52,10 @@ class Wardrobe {
       _alarmToday = p.getInt(_alarmKey) ?? 0;
       owned.value = {
         for (final n in p.getStringList(_ownedKey) ?? const <String>[])
-          ...ShopItem.values.where((i) => i.name == n),
+          // The winter outfit became the snow boots.
+          if (Item.byName(n == 'winterOutfit' ? 'snowBoots' : n)
+              case final Item i)
+            i,
       };
     } catch (_) {
       // Nothing saved: no stars yet, nothing bought.
@@ -117,7 +91,7 @@ class Wardrobe {
 
   /// Trades stars for [item]. Returns false if there aren't enough, or
   /// it's already owned.
-  static Future<bool> buy(ShopItem item) async {
+  static Future<bool> buy(Item item) async {
     if (owns(item) || stars.value < item.price) return false;
     stars.value -= item.price;
     owned.value = {...owned.value, item};
@@ -139,7 +113,7 @@ class Wardrobe {
   }
 
   @visibleForTesting
-  static void reset({int balance = 0, Set<ShopItem> items = const {}}) {
+  static void reset({int balance = 0, Set<Item> items = const {}}) {
     stars.value = balance;
     owned.value = items;
     _alarmDay = '';

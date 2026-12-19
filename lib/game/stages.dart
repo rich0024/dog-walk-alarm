@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'accessories.dart';
 import 'breeds.dart';
 import 'course.dart';
 import 'obstacles.dart';
@@ -53,21 +54,6 @@ const _garden = {
   'obstacles/stump_tall.png',
 };
 
-/// The dog's sheets and poses with its winter outfit on.
-const _outfit = {
-  'anim/walk.png',
-  'anim/jump_small.png',
-  'anim/charge.png',
-  'anim/jump_big.png',
-  'anim/turn.png',
-  'anim/fail.png',
-  'anim/shake.png',
-  'anim/win.png',
-  'obstacles/dog_sad.png',
-  'obstacles/dog_sniff.png',
-  'obstacles/dog_flop.png',
-};
-
 /// The places the dog can walk. Each has three stages.
 enum Scene {
   pineLake(
@@ -92,7 +78,7 @@ enum Scene {
     'Christmas Town',
     ready: true,
     music: 'music_christmas_loop',
-    art: {..._reskin, ..._outfit, 'obstacles/sled.png'},
+    art: {..._reskin, 'obstacles/sled.png'},
     extras: ['sled'],
   ),
   cottageGarden(
@@ -177,8 +163,9 @@ enum Scene {
   static Iterable<Scene> get playable => values.where((s) => s.ready);
 
   /// What the dog needs from the shop to walk here, if anything. Christmas
-  /// Town is snowy, so it takes the winter outfit.
-  ShopItem? get needs => this == christmasTown ? ShopItem.winterOutfit : null;
+  /// Town is snowy, so it takes the snow boots (worn there by themselves,
+  /// with whatever else the dog has on).
+  Item? get needs => this == christmasTown ? Item.snowBoots : null;
 
   static Scene byName(String? name) => values.firstWhere(
     (s) => s.name == name && s.ready,

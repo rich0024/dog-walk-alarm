@@ -1,4 +1,5 @@
 import 'package:flame/sprite.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flame/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -25,7 +26,7 @@ class DogSprite extends StatefulWidget {
   final Breed? breed;
 
   /// Tries this on instead of what the dog wears (the shop preview).
-  final Accessory? wear;
+  final Outfit? wear;
 
   /// Dresses the dog for this scene (the winter outfit preview).
   final Scene? scene;
@@ -43,14 +44,14 @@ class _DogSpriteState extends State<DogSprite> {
   void initState() {
     super.initState();
     Breed.current.addListener(_onBreed);
-    Accessory.current.addListener(_load);
+    Wearing.current.addListener(_load);
     _load();
   }
 
   @override
   void dispose() {
     Breed.current.removeListener(_onBreed);
-    Accessory.current.removeListener(_load);
+    Wearing.current.removeListener(_load);
     super.dispose();
   }
 
@@ -59,14 +60,14 @@ class _DogSpriteState extends State<DogSprite> {
   }
 
   Breed get _breed => widget.breed ?? Breed.current.value;
-  Accessory get _wear => widget.wear ?? Accessory.current.value;
+  Outfit get _wear => widget.wear ?? Wearing.current.value;
 
   @override
   void didUpdateWidget(DogSprite old) {
     super.didUpdateWidget(old);
     if (old.name != widget.name ||
         old.breed != widget.breed ||
-        old.wear != widget.wear ||
+        !mapEquals(old.wear, widget.wear) ||
         old.scene != widget.scene) {
       _load();
     }
@@ -80,7 +81,7 @@ class _DogSpriteState extends State<DogSprite> {
     final anim =
         await atlas.animation(widget.name,
             loop: widget.loop, breed: breed, wear: wear, scene: widget.scene);
-    if (breed != _breed || wear != _wear) return;
+    if (breed != _breed || !mapEquals(wear, _wear)) return;
     if (!mounted) return;
     setState(() {
       _aspect = info.frameW / info.frameH;
@@ -98,7 +99,7 @@ class _DogSpriteState extends State<DogSprite> {
       size: size,
       child: SpriteAnimationWidget(
         key: ValueKey(
-            '${_breed.name}/${_wear.name}/${widget.scene?.name}/${widget.name}'),
+            '${_breed.name}/${_wear.values.map((i) => i.name).join(',')}/${widget.scene?.name}/${widget.name}'),
         animation: anim,
         animationTicker: _ticker!,
       ),

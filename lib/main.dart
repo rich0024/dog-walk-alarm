@@ -33,7 +33,7 @@ Future<void> main() async {
   await controller.load();
   await Breed.load();
   await Wardrobe.load();
-  await Accessory.load();
+  await Wearing.load();
   HomeScreenWidget.follow(controller);
   runApp(DogWalkApp(controller: controller));
 }

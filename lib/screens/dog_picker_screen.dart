@@ -137,9 +137,9 @@ class _Wear extends StatelessWidget {
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: Listenable.merge(
-          [Accessory.current, Wardrobe.owned, Wardrobe.stars]),
+          [Wearing.current, Wardrobe.owned, Wardrobe.stars]),
       builder: (context, _) {
-        final worn = Accessory.current.value;
+        final worn = Wearing.current.value.values.toList();
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -150,12 +150,13 @@ class _Wear extends StatelessWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
-                for (final a in Accessory.values.where((a) => a.owned))
-                  ChoiceChip(
-                    label: Text(a.label),
-                    selected: worn == a,
-                    onSelected: (_) => Accessory.choose(a),
+                for (final i in worn)
+                  InputChip(
+                    label: Text(i.label),
+                    onDeleted: () => Wearing.takeOff(i),
                   ),
+                if (worn.isEmpty)
+                  const Chip(label: Text('Nothing yet')),
                 ActionChip(
                   avatar: const Icon(Icons.star_rounded,
                       size: 18, color: Palette.orange),

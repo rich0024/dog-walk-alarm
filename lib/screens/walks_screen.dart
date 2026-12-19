@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../game/accessories.dart';
 import '../game/breeds.dart';
 import '../game/stages.dart';
 import '../game/wardrobe.dart';
@@ -62,14 +61,14 @@ class _WalksScreenState extends State<WalksScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            DogSprite('walk', height: 130, scene: s, wear: Accessory.none),
+            DogSprite('walk', height: 130, scene: s, wear: const {}),
             Text('${s.label} is snowy!',
                 textAlign: TextAlign.center, style: nunito(24, 800)),
             const SizedBox(height: 6),
             Text(
-              '${Breed.called(capital: true)} needs the ${item.label} to '
-              'stay warm here. Trade ${item.price} stars for it in the '
-              'star shop.',
+              '${Breed.called(capital: true)} needs ${item.label.toLowerCase()} '
+              'to keep those paws warm here. Trade ${item.price} stars for '
+              'them in the star shop.',
               textAlign: TextAlign.center,
               style: nunito(16, 600, color: Palette.muted),
             ),

@@ -61,7 +61,7 @@ class AnimAtlas {
 
   /// [breed] defaults to the chosen dog.
   Future<SpriteAnimation> animation(String name,
-      {bool? loop, Breed? breed, Accessory? wear, Scene? scene}) async {
+      {bool? loop, Breed? breed, Outfit? wear, Scene? scene}) async {
     final a = info[name]!;
     final image =
         await dogImage(a.image, breed: breed, wear: wear, scene: scene);
