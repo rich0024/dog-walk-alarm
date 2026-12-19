@@ -34,7 +34,11 @@ class Wardrobe {
   /// Whether the dog may walk [scene]: snowy Christmas Town needs the
   /// snow boots.
   static bool canWalk(Scene scene) =>
-      scene.needs == null || owns(scene.needs!);
+      scene.needs == null ||
+      owns(scene.needs!) ||
+      // Any colour of snow boots will do.
+      (scene.needs!.slot == Slot.feet &&
+          Item.values.any((i) => i.slot == Slot.feet && owns(i)));
 
   /// Loads the balance. The first time, it starts from the stars already
   /// earned on the stages, so nobody loses what they had.

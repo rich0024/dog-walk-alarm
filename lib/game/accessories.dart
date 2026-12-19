@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flame/flame.dart';
@@ -22,21 +23,68 @@ enum Slot {
   final String label;
 }
 
-/// Something the star shop sells. Each one is a see-through sheet per
+/// Something the star shop sells. Each design is a see-through sheet per
 /// breed, drawn over the dog's own sheet so it moves with every frame.
+/// Colour versions reuse a design's sheets ([art]) with its colours
+/// turned round the colour wheel by [hue] degrees, so they cost no space.
 enum Item {
-  stripedTee(Slot.body, 'Striped tee', 'Red and white, for sunny walks', 8),
+  stripedTee(Slot.body, 'Red striped tee', 'Red and white, for sunny walks', 8),
+  blueTee(Slot.body, 'Blue striped tee', 'Sailor stripes', 8,
+      design: stripedTee, hue: 215),
+  greenTee(Slot.body, 'Green striped tee', 'Fresh as spring grass', 8,
+      design: stripedTee, hue: 125),
+  purpleTee(Slot.body, 'Purple striped tee', 'Plum and white', 9,
+      design: stripedTee, hue: 275),
   fairIsle(Slot.body, 'Fair Isle sweater', 'Snowflakes and a cosy collar', 12),
-  snowBoots(Slot.feet, 'Snow boots', 'Warm paws. Opens the snowy walks', 8),
+  greenFairIsle(Slot.body, 'Forest Fair Isle', 'Pine green snowflakes', 12,
+      design: fairIsle, hue: 130),
+  blueFairIsle(Slot.body, 'Frosty Fair Isle', 'Icy blue snowflakes', 12,
+      design: fairIsle, hue: 210),
+  snowBoots(Slot.feet, 'Red snow boots', 'Warm paws. Opens the snowy walks', 8),
+  blueBoots(Slot.feet, 'Blue snow boots', 'Warm paws. Opens the snowy walks', 8,
+      design: snowBoots, hue: 220),
+  greenBoots(Slot.feet, 'Green snow boots',
+      'Warm paws. Opens the snowy walks', 8, design: snowBoots, hue: 125),
+  yellowBoots(Slot.feet, 'Yellow snow boots',
+      'Warm paws. Opens the snowy walks', 8, design: snowBoots, hue: 48, light: 45),
+  pinkBoots(Slot.feet, 'Pink snow boots', 'Warm paws. Opens the snowy walks', 8,
+      design: snowBoots, hue: 325, light: 40),
   bandana(Slot.neck, 'Red bandana', 'A classic, tied at the neck', 5),
-  blueBandana(Slot.neck, 'Blue bandana', 'Same knot, ocean blue', 5),
+  blueBandana(Slot.neck, 'Blue bandana', 'Same knot, ocean blue', 5,
+      design: bandana, hue: 215),
+  greenBandana(Slot.neck, 'Green bandana', 'Same knot, meadow green', 5,
+      design: bandana, hue: 125),
+  yellowBandana(Slot.neck, 'Sunny bandana', 'Same knot, buttercup yellow', 5,
+      design: bandana, hue: 50, light: 45),
+  purpleBandana(Slot.neck, 'Purple bandana', 'Same knot, violet', 5,
+      design: bandana, hue: 275),
   bowTie(Slot.neck, 'Purple bow tie', 'Dapper for the morning walk', 10),
+  redBowTie(Slot.neck, 'Red bow tie', 'Extra dapper', 10, design: bowTie, hue: 70),
+  tealBowTie(Slot.neck, 'Teal bow tie', 'Dapper by the sea', 10,
+      design: bowTie, hue: 260),
   flowers(Slot.neck, 'Flower collar', 'Pink and yellow blooms', 15),
+  blueFlowers(Slot.neck, 'Bluebell collar', 'Blue and lilac blooms', 15,
+      design: flowers, hue: 220),
   beanie(Slot.head, 'Pompom beanie', 'Orange knit with a fluffy top', 6),
+  blueBeanie(Slot.head, 'Blue beanie', 'Navy knit with a fluffy top', 6,
+      design: beanie, hue: 195),
+  pinkBeanie(Slot.head, 'Pink beanie', 'Rose knit with a fluffy top', 6,
+      design: beanie, hue: 310, light: 30),
+  greenBeanie(Slot.head, 'Green beanie', 'Moss knit with a fluffy top', 6,
+      design: beanie, hue: 95),
+  purpleBeanie(Slot.head, 'Purple beanie', 'Grape knit with a fluffy top', 6,
+      design: beanie, hue: 250),
   tennisBall(Slot.toy, 'Tennis ball', 'Carried proudly the whole way', 4),
-  teddy(Slot.toy, 'Teddy bear', 'A little friend riding along', 10);
+  pinkBall(Slot.toy, 'Pink ball', 'Easy to find in the grass', 4,
+      design: tennisBall, hue: 250),
+  blueBall(Slot.toy, 'Blue ball', 'Bouncy and bright', 4,
+      design: tennisBall, hue: 140),
+  teddy(Slot.toy, 'Teddy bear', 'A little friend riding along', 10),
+  pinkTeddy(Slot.toy, 'Pink teddy', 'A rosy friend riding along', 10,
+      design: teddy, hue: 320, light: 25);
 
-  const Item(this.slot, this.label, this.blurb, this.price);
+  const Item(this.slot, this.label, this.blurb, this.price,
+      {this.design, this.hue = 0, this.light = 0});
 
   final Slot slot;
   final String label;
@@ -45,10 +93,24 @@ enum Item {
   /// Stars it costs.
   final int price;
 
-  /// Breeds with art for it so far. Items made since the first set start
-  /// on the bichon and reach the other dogs as their art is made.
-  Set<Breed> get breeds => switch (this) {
-        bandana || blueBandana || bowTie || flowers => Breed.values.toSet(),
+  /// The design this is a colour version of, if any.
+  final Item? design;
+
+  /// The design whose sheets this item draws.
+  Item get art => design ?? this;
+
+  /// Degrees the design's colours turn for this version, and how much
+  /// lighter it is (0 to 255), for the pastel ones.
+  final double hue;
+  final double light;
+
+  bool get recolored => hue != 0 || light != 0;
+
+  /// Breeds with art for it so far.
+  Set<Breed> get breeds => switch (art) {
+        bandana || bowTie || flowers || stripedTee || fairIsle || snowBoots ||
+        beanie || tennisBall || teddy =>
+          Breed.values.toSet(),
         _ => const {Breed.bichon},
       };
 
@@ -60,11 +122,33 @@ enum Item {
     if (!fits(breed) || !Breed.art.contains(rel)) return null;
     if (rel == 'anim/sleep.png' || rel == 'anim/wake.png') return null;
     if (scene.art.contains(rel)) return null;
-    return 'accessories/$name/${breed.name}/$rel';
+    return 'accessories/${art.name}/${breed.name}/$rel';
+  }
+
+  /// The paint that turns the design's colours into this version's.
+  Paint get paint {
+    final p = Paint();
+    if (!recolored) return p;
+    return p..colorFilter = ColorFilter.matrix(hueMatrix(hue, light));
   }
 
   static Item? byName(String? name) =>
       values.where((i) => i.name == name).firstOrNull;
+}
+
+/// A colour matrix that turns colours [deg] degrees round the colour wheel
+/// (keeping their brightness) and adds [light] to each channel.
+List<double> hueMatrix(double deg, [double light = 0]) {
+  final r = deg * math.pi / 180, c = math.cos(r), s = math.sin(r);
+  return [
+    0.213 + c * 0.787 - s * 0.213, 0.715 - c * 0.715 - s * 0.715,
+    0.072 - c * 0.072 + s * 0.928, 0, light, //
+    0.213 - c * 0.213 + s * 0.143, 0.715 + c * 0.285 + s * 0.140,
+    0.072 - c * 0.072 - s * 0.283, 0, light, //
+    0.213 - c * 0.213 - s * 0.787, 0.715 - c * 0.715 + s * 0.715,
+    0.072 + c * 0.928 + s * 0.072, 0, light, //
+    0, 0, 0, 1, 0,
+  ];
 }
 
 /// What the dog wears: at most one item per slot.
@@ -83,8 +167,14 @@ class Wearing {
 
   /// What the dog has on in [scene]. Snowy walks always add the snow
   /// boots, which the dog must own to walk there.
-  static Outfit inScene(Outfit o, Scene scene) =>
-      scene.needs == Item.snowBoots ? {...o, Slot.feet: Item.snowBoots} : o;
+  static Outfit inScene(Outfit o, Scene scene) {
+    if (scene.needs?.slot != Slot.feet || o.containsKey(Slot.feet)) return o;
+    final boots = Item.values.where((i) => i.slot == Slot.feet);
+    return {
+      ...o,
+      Slot.feet: boots.where(Wardrobe.owns).firstOrNull ?? Item.snowBoots,
+    };
+  }
 
   static Future<void> load() async {
     try {
@@ -128,17 +218,21 @@ Future<Image> dogImage(String rel,
   final outfit = Wearing.inScene(wear ?? Wearing.current.value, sc);
   final overs = [
     for (final s in Slot.values)
-      if (outfit[s]?.overlay(rel, b, sc) case final String o) o,
+      if (outfit[s] case final Item i)
+        if (i.overlay(rel, b, sc) case final String o) (o, i),
   ];
   if (overs.isEmpty) return Flame.images.load(base);
-  final key = [base, ...overs].join('+');
+  final key = [
+    base,
+    for (final (o, i) in overs) i.recolored ? '$o#${i.name}' : o,
+  ].join('+');
   if (Flame.images.containsKey(key)) return Flame.images.fromCache(key);
   final a = await Flame.images.load(base);
   final rec = PictureRecorder();
   final canvas = Canvas(rec)..drawImage(a, Offset.zero, Paint());
-  for (final o in overs) {
+  for (final (o, i) in overs) {
     try {
-      canvas.drawImage(await Flame.images.load(o), Offset.zero, Paint());
+      canvas.drawImage(await Flame.images.load(o), Offset.zero, i.paint);
     } catch (_) {
       // No overlay for this one: leave it off.
     }
