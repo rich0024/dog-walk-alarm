@@ -8,7 +8,20 @@ import 'package:flame/sprite.dart';
 import 'anim_atlas.dart';
 import 'course.dart';
 
-enum DogState { idle, walk, turn, charge, jumpSmall, jumpBig, fail, win, shake }
+enum DogState {
+  idle,
+  walk,
+  turn,
+  charge,
+  jumpSmall,
+  jumpBig,
+  fail,
+  win,
+  shake,
+
+  /// A still pose (sad, sniffing, flopped) after an oops.
+  pose,
+}
 
 /// The bichon. [position] is the point between its paws on the ground.
 class Dog extends PositionComponent {
@@ -21,6 +34,7 @@ class Dog extends PositionComponent {
   late SpriteAnimationTicker _ticker;
   String _current = 'walk';
   late final Image _aimDot;
+  Image? _pose;
 
   DogState state = DogState.idle;
 
@@ -37,7 +51,14 @@ class Dog extends PositionComponent {
   double? aimPower;
 
   static const _names = [
-    'walk', 'turn', 'charge', 'jump_small', 'jump_big', 'fail', 'win', 'shake',
+    'walk',
+    'turn',
+    'charge',
+    'jump_small',
+    'jump_big',
+    'fail',
+    'win',
+    'shake',
   ];
 
   @override
@@ -72,7 +93,29 @@ class Dog extends PositionComponent {
 
   bool get animationDone => _ticker.done();
 
-  void launch({required double up, required double forward, required bool big}) {
+  /// Shows one of the still poses in assets/images/obstacles (dog_sad,
+  /// dog_sniff, dog_flop), which face right.
+  Future<void> showPose(String name) async {
+    _pose = await Flame.images.load('obstacles/$name.png');
+    state = DogState.pose;
+  }
+
+  /// Steps off an edge: falls with some forward speed.
+  void fall(double forward) {
+    vy = 0;
+    vx = forward;
+    _airborne = true;
+    _airTime = 0;
+    _airTotal = 0.5;
+    state = DogState.jumpSmall;
+    play('jump_small');
+  }
+
+  void launch({
+    required double up,
+    required double forward,
+    required bool big,
+  }) {
     vy = -up;
     vx = forward;
     _airborne = true;
@@ -82,15 +125,25 @@ class Dog extends PositionComponent {
     play(big ? 'jump_big' : 'jump_small');
   }
 
-  /// Moves through the air. Returns true on the frame it lands.
-  bool updateAir(double dt) {
+  /// Moves through the air. [landAt] gives the surface the paws reach when
+  /// falling from `prevY` to `y` at `x`, or null to keep falling. Returns
+  /// true on the frame it lands.
+  bool updateAir(
+    double dt, {
+    double? Function(double x, double prevY, double y)? landAt,
+  }) {
     if (!_airborne) return false;
     _airTime += dt;
     vy += Course.gravity * dt;
+    final prevY = position.y;
     position.x += vx * dt;
     position.y += vy * dt;
-    if (position.y >= Course.groundY) {
-      position.y = Course.groundY;
+    final land = vy > 0
+        ? (landAt?.call(position.x, prevY, position.y) ??
+              (position.y >= Course.groundY ? Course.groundY : null))
+        : null;
+    if (land != null) {
+      position.y = land;
       _airborne = false;
       vx = vy = 0;
       return true;
@@ -98,13 +151,18 @@ class Dog extends PositionComponent {
     return false;
   }
 
+  /// Stops sideways motion in the air (after bumping into something).
+  void stopX() => vx = 0;
+
   @override
   void update(double dt) {
     if (state == DogState.walk) {
       _ticker.update(dt);
     } else if (state == DogState.idle) {
       // Hold the standing frame.
-    } else if (state != DogState.jumpSmall && state != DogState.jumpBig) {
+    } else if (state != DogState.jumpSmall &&
+        state != DogState.jumpBig &&
+        state != DogState.pose) {
       _ticker.update(dt);
     }
   }
@@ -112,9 +170,10 @@ class Dog extends PositionComponent {
   SpriteAnimationFrame get _frame {
     if (state == DogState.jumpSmall || state == DogState.jumpBig) {
       final frames = _anims[_current]!.frames;
-      final i = (_airTime / _airTotal * frames.length)
-          .floor()
-          .clamp(0, frames.length - 1);
+      final i = (_airTime / _airTotal * frames.length).floor().clamp(
+        0,
+        frames.length - 1,
+      );
       return frames[i];
     }
     if (state == DogState.idle) return _anims['walk']!.frames.first;
@@ -123,6 +182,18 @@ class Dog extends PositionComponent {
 
   @override
   void render(Canvas canvas) {
+    final pose = _pose;
+    if (state == DogState.pose && pose != null) {
+      canvas.save();
+      if (facing < 0) canvas.scale(-1, 1);
+      canvas.drawImage(
+        pose,
+        Offset(-pose.width / 2, -pose.height + 6.0),
+        Paint()..filterQuality = FilterQuality.medium,
+      );
+      canvas.restore();
+      return;
+    }
     // Idle shows the walk sheet's standing frame, so size it by that sheet;
     // the jump and shake sheets have larger frames.
     final info = _infos[state == DogState.idle ? 'walk' : _current]!;
@@ -146,8 +217,8 @@ class Dog extends PositionComponent {
   /// Dotted arc showing where a big jump at power [p] would go.
   void _renderAim(Canvas canvas, double p) {
     final up = Course.bigJumpUpMin + Course.bigJumpUpExtra * p;
-    final fwd = (Course.bigJumpForwardMin + Course.bigJumpForwardExtra * p) *
-        facing;
+    final fwd =
+        (Course.bigJumpForwardMin + Course.bigJumpForwardExtra * p) * facing;
     final total = 2 * up / Course.gravity;
     final paint = Paint()..color = const Color(0xE6F1E8D8);
     for (var i = 1; i <= 9; i++) {
@@ -156,10 +227,11 @@ class Dog extends PositionComponent {
       final y = -up * t + Course.gravity * t * t / 2 - 90;
       final r = 17 - i * 0.9;
       canvas.drawImageRect(
-          _aimDot,
-          const Rect.fromLTWH(0, 0, 16, 16),
-          Rect.fromCircle(center: Offset(x, y), radius: math.max(r, 8)),
-          paint);
+        _aimDot,
+        const Rect.fromLTWH(0, 0, 16, 16),
+        Rect.fromCircle(center: Offset(x, y), radius: math.max(r, 8)),
+        paint,
+      );
     }
   }
 }

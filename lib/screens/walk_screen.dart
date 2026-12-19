@@ -5,13 +5,16 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../game/course.dart';
+import '../game/obstacles.dart';
 import '../game/walk_game.dart';
+import '../platform/preview_orientation.dart';
 import '../services/alarm_scope.dart';
 import '../theme.dart';
 import '../widgets/pill_button.dart';
 import 'format.dart';
 
-/// The landscape walk. Finishing it turns the alarm off (unless [practice]).
+/// The landscape walk. Finishing 10 m turns the alarm off; after that, or
+/// straight away for a [practice] walk, it carries on as the endless walk.
 class WalkScreen extends StatefulWidget {
   const WalkScreen({super.key, this.practice = false, this.game});
 
@@ -25,7 +28,8 @@ class WalkScreen extends StatefulWidget {
 }
 
 class _WalkScreenState extends State<WalkScreen> {
-  late final WalkGame _game = widget.game ?? WalkGame(music: widget.practice);
+  late final WalkGame _game =
+      widget.game ?? WalkGame(music: widget.practice, endless: widget.practice);
   WalkStatus _status = WalkStatus.playing;
   bool _showPanel = false;
   Timer? _panelTimer;
@@ -37,15 +41,24 @@ class _WalkScreenState extends State<WalkScreen> {
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
     ]);
+    previewOrientation(landscape: true);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     _game.status.addListener(_onStatus);
+    _game.endless.addListener(_onEndless);
   }
+
+  void _onEndless() => setState(() {});
+
+  /// No alarm left to turn off: free to leave at any time.
+  bool get _free => widget.practice || _game.endless.value;
 
   @override
   void dispose() {
     _panelTimer?.cancel();
     _game.status.removeListener(_onStatus);
+    _game.endless.removeListener(_onEndless);
     SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+    previewOrientation(landscape: false);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     super.dispose();
   }
@@ -72,7 +85,7 @@ class _WalkScreenState extends State<WalkScreen> {
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      canPop: widget.practice || _status == WalkStatus.won,
+      canPop: _free || _status == WalkStatus.won,
       child: Scaffold(
         backgroundColor: Palette.navy,
         body: Stack(
@@ -84,21 +97,39 @@ class _WalkScreenState extends State<WalkScreen> {
               _Controls(game: _game),
             ],
             if (_showPanel && _status == WalkStatus.failed)
-              _FailPanel(
-                meters: _game.progress.value,
-                practice: widget.practice,
-                onRetry: _game.restart,
-              ),
+              _game.endless.value
+                  ? _EndlessFailPanel(
+                      game: _game,
+                      onRetry: _game.restart,
+                      onDone: _done,
+                    )
+                  : _FailPanel(
+                      meters: _game.progress.value,
+                      practice: widget.practice,
+                      onRetry: _game.restart,
+                    ),
             if (_showPanel && _status == WalkStatus.won)
-              _WinPanel(practice: widget.practice, onDone: _done),
-            if (widget.practice && _status != WalkStatus.won)
+              _WinPanel(
+                practice: widget.practice,
+                onDone: _done,
+                onKeepWalking: _game.keepWalking,
+              ),
+            if (_free && _status != WalkStatus.won)
               SafeArea(
                 child: Align(
                   alignment: Alignment.topRight,
-                  child: IconButton(
-                    tooltip: 'Close',
-                    onPressed: _done,
-                    icon: const Icon(Icons.close, color: Palette.cream),
+                  // Inset so rounded screen corners never clip it.
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(0, 10, 26, 0),
+                    child: IconButton(
+                      tooltip: 'Close',
+                      onPressed: _done,
+                      style: IconButton.styleFrom(
+                        backgroundColor: const Color(0x8024232A),
+                        fixedSize: const Size(46, 46),
+                      ),
+                      icon: const Icon(Icons.close, color: Palette.cream),
+                    ),
                   ),
                 ),
               ),
@@ -119,32 +150,46 @@ class _TopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+        // Extra room at the sides keeps clear of rounded screen corners,
+        // which SafeArea doesn't know about.
+        padding: const EdgeInsets.fromLTRB(32, 12, 32, 0),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SizedBox(
               width: 120,
-              child: Row(children: [
-                Image.asset('assets/images/ui/icons/icon_bell.png',
-                    width: 22, color: Palette.cream),
-                const SizedBox(width: 8),
-                StreamBuilder<void>(
-                  stream: Stream.periodic(const Duration(seconds: 10)),
-                  builder: (_, _) => Text(
-                      practice ? 'Practice' : clock(DateTime.now()),
-                      style: nunito(17, 800)),
-                ),
-              ]),
+              child: Row(
+                children: [
+                  Image.asset(
+                    'assets/images/ui/icons/icon_bell.png',
+                    width: 22,
+                    color: Palette.cream,
+                  ),
+                  const SizedBox(width: 8),
+                  StreamBuilder<void>(
+                    stream: Stream.periodic(const Duration(seconds: 10)),
+                    builder: (_, _) => Text(
+                      practice ? 'Walk' : clock(DateTime.now()),
+                      style: nunito(17, 800),
+                    ),
+                  ),
+                ],
+              ),
             ),
             Expanded(
-              child: Center(
-                child: FractionallySizedBox(
-                  widthFactor: 0.62,
-                  child: ValueListenableBuilder<double>(
-                    valueListenable: game.progress,
-                    builder: (_, m, _) => _DistanceBar(meters: m),
-                  ),
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: ValueListenableBuilder<bool>(
+                  valueListenable: game.endless,
+                  builder: (_, endless, _) => endless
+                      ? _ScorePill(game: game)
+                      : FractionallySizedBox(
+                          widthFactor: 0.62,
+                          child: ValueListenableBuilder<double>(
+                            valueListenable: game.progress,
+                            builder: (_, m, _) => _DistanceBar(meters: m),
+                          ),
+                        ),
                 ),
               ),
             ),
@@ -152,6 +197,54 @@ class _TopBar extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// "23.4 m · Best 41.0 m" during the endless walk, or "NEW BEST!" once
+/// the saved best is beaten.
+class _ScorePill extends StatelessWidget {
+  const _ScorePill({required this.game});
+
+  final WalkGame game;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<double>(
+      valueListenable: game.distance,
+      builder: (_, m, _) {
+        final best = game.best.value;
+        final beaten = best > 0 && m > best;
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 8),
+          decoration: BoxDecoration(
+            color: const Color(0xE6F1E8D8),
+            borderRadius: BorderRadius.circular(30),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                '${m.toStringAsFixed(1)} m',
+                style: nunito(22, 800, color: Palette.navy),
+              ),
+              const SizedBox(width: 16),
+              Text(
+                beaten
+                    ? 'NEW BEST!'
+                    : best > 0
+                    ? 'Best ${best.toStringAsFixed(1)} m'
+                    : 'First walk',
+                style: nunito(
+                  17,
+                  800,
+                  color: beaten ? Palette.orange : const Color(0xFF8A6A55),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
@@ -166,51 +259,73 @@ class _DistanceBar extends StatelessWidget {
     final f = (meters / Course.meters).clamp(0.0, 1.0);
     return Column(
       children: [
-        Text('${meters.toStringAsFixed(1)} m / ${Course.meters.toInt()} m',
-            style: nunito(14, 800)),
+        Text(
+          '${meters.toStringAsFixed(1)} m / ${Course.meters.toInt()} m',
+          style: nunito(14, 800),
+        ),
         const SizedBox(height: 4),
-        LayoutBuilder(builder: (_, box) {
-          final w = box.maxWidth;
-          return SizedBox(
-            height: 26,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Positioned(
-                  left: 0, right: 0, top: 7, height: 12,
-                  child: Image.asset(
+        LayoutBuilder(
+          builder: (_, box) {
+            final w = box.maxWidth;
+            return SizedBox(
+              height: 26,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    top: 7,
+                    height: 12,
+                    child: Image.asset(
                       'assets/images/ui/components/distance_track.png',
-                      fit: BoxFit.fill),
-                ),
-                Positioned(
-                  left: 0, top: 7, height: 12, width: w * f,
-                  child: ClipRect(
-                    child: OverflowBox(
-                      alignment: Alignment.centerLeft,
-                      maxWidth: w,
-                      minWidth: w,
-                      child: Image.asset(
+                      fit: BoxFit.fill,
+                    ),
+                  ),
+                  Positioned(
+                    left: 0,
+                    top: 7,
+                    height: 12,
+                    width: w * f,
+                    child: ClipRect(
+                      child: OverflowBox(
+                        alignment: Alignment.centerLeft,
+                        maxWidth: w,
+                        minWidth: w,
+                        child: Image.asset(
                           'assets/images/ui/components/distance_fill.png',
                           fit: BoxFit.fill,
                           width: w,
-                          height: 12),
+                          height: 12,
+                        ),
+                      ),
                     ),
                   ),
-                ),
-                Positioned(
-                  left: w * f - 13, top: 0, width: 26, height: 26,
-                  child: Image.asset('assets/images/ui/icons/icon_paw.png',
-                      color: Palette.orange),
-                ),
-                Positioned(
-                  right: -30, top: 0, width: 24, height: 24,
-                  child: Image.asset('assets/images/ui/icons/icon_check.png',
-                      color: Palette.orange),
-                ),
-              ],
-            ),
-          );
-        }),
+                  Positioned(
+                    left: w * f - 13,
+                    top: 0,
+                    width: 26,
+                    height: 26,
+                    child: Image.asset(
+                      'assets/images/ui/icons/icon_paw.png',
+                      color: Palette.orange,
+                    ),
+                  ),
+                  Positioned(
+                    right: -30,
+                    top: 0,
+                    width: 24,
+                    height: 24,
+                    child: Image.asset(
+                      'assets/images/ui/icons/icon_check.png',
+                      color: Palette.orange,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
       ],
     );
   }
@@ -280,6 +395,13 @@ class _HoldButtonState extends State<_HoldButton> {
   }
 
   @override
+  void dispose() {
+    // Hidden while held (the end panel replaces the controls): let go.
+    if (_down) widget.onChanged(false);
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
@@ -327,7 +449,11 @@ class _JumpButtonState extends State<_JumpButton> {
           // "Back" is away from where the dog is facing, plus downwards.
           final d = e.position - s;
           final back = -d.dx * g.dog.facing;
-          g.jumpPull(back > 0 ? (Offset(back, d.dy.clamp(0, 999))).distance : d.dy.clamp(0, 999).toDouble());
+          g.jumpPull(
+            back > 0
+                ? (Offset(back, d.dy.clamp(0, 999))).distance
+                : d.dy.clamp(0, 999).toDouble(),
+          );
         },
         onPointerUp: (_) {
           setState(() => _start = null);
@@ -347,11 +473,13 @@ class _JumpButtonState extends State<_JumpButton> {
               children: [
                 if (c != null) ...[
                   Image.asset(
-                      'assets/images/ui/components/power_ring_track.png',
-                      width: 124),
+                    'assets/images/ui/components/power_ring_track.png',
+                    width: 124,
+                  ),
                   Image.asset(
-                      'assets/images/ui/components/power_ring_0${(c * 8).round().clamp(0, 8)}.png',
-                      width: 124),
+                    'assets/images/ui/components/power_ring_0${(c * 8).round().clamp(0, 8)}.png',
+                    width: 124,
+                  ),
                 ],
                 Image.asset(
                   'assets/images/ui/components/btn_jump_${_start != null ? 'pressed' : 'idle'}.png',
@@ -367,17 +495,18 @@ class _JumpButtonState extends State<_JumpButton> {
 }
 
 class _Panel extends StatelessWidget {
-  const _Panel({required this.child});
+  const _Panel({required this.child, this.width = 380});
 
   final Widget child;
+  final double width;
 
   @override
   Widget build(BuildContext context) {
     return Align(
-      alignment: const Alignment(0.35, -0.2),
+      alignment: Alignment.center,
       child: Container(
-        width: 380,
-        padding: const EdgeInsets.fromLTRB(28, 24, 28, 24),
+        width: width,
+        padding: const EdgeInsets.fromLTRB(28, 20, 28, 20),
         decoration: BoxDecoration(
           color: Palette.card,
           borderRadius: BorderRadius.circular(26),
@@ -390,8 +519,11 @@ class _Panel extends StatelessWidget {
 }
 
 class _FailPanel extends StatelessWidget {
-  const _FailPanel(
-      {required this.meters, required this.practice, required this.onRetry});
+  const _FailPanel({
+    required this.meters,
+    required this.practice,
+    required this.onRetry,
+  });
 
   final double meters;
   final bool practice;
@@ -405,19 +537,115 @@ class _FailPanel extends StatelessWidget {
         children: [
           Text('Wet paws!', style: nunito(34, 800)),
           const SizedBox(height: 8),
-          Text('You made it ${meters.toStringAsFixed(1)} m of 10 m',
-              style: nunito(17, 700)),
+          Text(
+            'You made it ${meters.toStringAsFixed(1)} m of 10 m',
+            style: nunito(17, 700),
+          ),
           if (!practice) ...[
             const SizedBox(height: 4),
-            Text('The alarm is still ringing.',
-                style: nunito(15, 600, color: Palette.muted)),
+            Text(
+              'The alarm is still ringing.',
+              style: nunito(15, 600, color: Palette.muted),
+            ),
           ],
           const SizedBox(height: 18),
           SizedBox(
             width: 210,
             child: PillButton(
-                label: 'Try again', icon: 'icon_paw', height: 54,
-                onPressed: onRetry),
+              label: 'Try again',
+              icon: 'icon_paw',
+              height: 54,
+              onPressed: onRetry,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The end of an endless walk: what happened, how far, and the best so far.
+class _EndlessFailPanel extends StatelessWidget {
+  const _EndlessFailPanel({
+    required this.game,
+    required this.onRetry,
+    required this.onDone,
+  });
+
+  final WalkGame game;
+  final VoidCallback onRetry;
+  final VoidCallback onDone;
+
+  static String title(Oops? o) => switch (o) {
+    Oops.spooked => 'You spooked the groundhog',
+    Oops.pinecone => 'Bonk! A pinecone',
+    Oops.frog => 'Boing! A frog hopped on',
+    Oops.wet || null => 'Wet paws!',
+  };
+
+  static String line(Oops? o) => switch (o) {
+    Oops.spooked => 'Sneak past while it looks away.',
+    Oops.pinecone => 'Hop over them as they roll by.',
+    Oops.frog => 'Jump while the frog sits still.',
+    Oops.wet || null => 'Keep those paws dry.',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final m = game.distance.value;
+    return _Panel(
+      width: 470,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            title(game.oops),
+            textAlign: TextAlign.center,
+            style: nunito(27, 800),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            line(game.oops),
+            textAlign: TextAlign.center,
+            style: nunito(15, 600, color: Palette.muted),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            game.newBest
+                ? 'You walked ${m.toStringAsFixed(1)} m  ·  new best!'
+                : 'You walked ${m.toStringAsFixed(1)} m  ·  '
+                      'best ${game.best.value.toStringAsFixed(1)} m',
+            textAlign: TextAlign.center,
+            style: nunito(
+              17,
+              800,
+              color: game.newBest ? Palette.orange : Palette.cream,
+            ),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 110,
+                child: PillButton(
+                  primary: false,
+                  label: 'Done',
+                  height: 48,
+                  onPressed: onDone,
+                ),
+              ),
+              const SizedBox(width: 10),
+              SizedBox(
+                width: 170,
+                child: PillButton(
+                  label: 'Walk again',
+                  icon: 'icon_paw',
+                  height: 48,
+                  onPressed: onRetry,
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -428,10 +656,15 @@ class _FailPanel extends StatelessWidget {
 const _shadow = [Shadow(color: Color(0xAA24232A), blurRadius: 14)];
 
 class _WinPanel extends StatelessWidget {
-  const _WinPanel({required this.practice, required this.onDone});
+  const _WinPanel({
+    required this.practice,
+    required this.onDone,
+    required this.onKeepWalking,
+  });
 
   final bool practice;
   final VoidCallback onDone;
+  final VoidCallback onKeepWalking;
 
   @override
   Widget build(BuildContext context) {
@@ -440,22 +673,45 @@ class _WinPanel extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Image.asset('assets/images/ui/icons/icon_sun.png',
-              width: 58, color: Palette.orange),
+          Image.asset(
+            'assets/images/ui/icons/icon_sun.png',
+            width: 58,
+            color: Palette.orange,
+          ),
           const SizedBox(height: 6),
-          Text(practice ? 'Nice walk!' : 'Good morning!',
-              style: nunito(52, 800).copyWith(shadows: _shadow)),
           Text(
-              practice
-                  ? '10 m walked  ·  practice'
-                  : '10 m walked  ·  alarm off',
-              style: nunito(19, 700).copyWith(shadows: _shadow)),
+            practice ? 'Nice walk!' : 'Good morning!',
+            style: nunito(52, 800).copyWith(shadows: _shadow),
+          ),
+          Text(
+            practice ? '10 m walked  ·  practice' : '10 m walked  ·  alarm off',
+            style: nunito(19, 700).copyWith(shadows: _shadow),
+          ),
           const SizedBox(height: 16),
-          SizedBox(
-            width: 170,
-            child: PillButton(
-                label: 'Done', icon: 'icon_check', height: 50,
-                onPressed: onDone),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 150,
+                child: PillButton(
+                  primary: false,
+                  label: 'Done',
+                  icon: 'icon_check',
+                  height: 50,
+                  onPressed: onDone,
+                ),
+              ),
+              const SizedBox(width: 12),
+              SizedBox(
+                width: 200,
+                child: PillButton(
+                  label: 'Keep walking',
+                  icon: 'icon_paw',
+                  height: 50,
+                  onPressed: onKeepWalking,
+                ),
+              ),
+            ],
           ),
         ],
       ),
