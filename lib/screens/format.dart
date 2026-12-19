@@ -7,11 +7,27 @@ String clock(DateTime t) => '${hour12(t.hour)}:${two(t.minute)}';
 
 const _dayShort = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const _dayLong = [
-  'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
 ];
 const _months = [
-  'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August',
-  'September', 'October', 'November', 'December'
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
 ];
 
 String dayLetter(int weekday) => _dayShort[weekday - 1].substring(0, 1);
@@ -33,4 +49,11 @@ String untilText(DateTime from, DateTime to) {
   final h = mins ~/ 60, m = mins % 60;
   if (h == 0) return '$m min';
   return m == 0 ? '$h h' : '$h h $m min';
+}
+
+/// A walk time such as "0:23.4" or "2:05.0".
+String walkTime(double seconds) {
+  final tenths = (seconds * 10).round();
+  final m = tenths ~/ 600, s = (tenths % 600) / 10;
+  return '$m:${s.toStringAsFixed(1).padLeft(4, '0')}';
 }

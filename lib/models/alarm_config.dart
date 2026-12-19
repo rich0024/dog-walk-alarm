@@ -41,6 +41,7 @@ class AlarmConfig {
     this.enabled = true,
     this.snoozeMinutes = 8,
     this.sound = AlarmSound.gentle,
+    this.walk = 'pineLake',
     this.armedFor,
   });
 
@@ -54,6 +55,9 @@ class AlarmConfig {
   final bool enabled;
   final int snoozeMinutes;
   final AlarmSound sound;
+
+  /// Where the walk that stops it happens: a scene name, or "random".
+  final String walk;
 
   /// The moment the alarm is currently scheduled to ring, if it is armed.
   final DateTime? armedFor;
@@ -78,6 +82,7 @@ class AlarmConfig {
     bool? enabled,
     int? snoozeMinutes,
     AlarmSound? sound,
+    String? walk,
     DateTime? Function()? armedFor,
   }) {
     return AlarmConfig(
@@ -88,6 +93,7 @@ class AlarmConfig {
       enabled: enabled ?? this.enabled,
       snoozeMinutes: snoozeMinutes ?? this.snoozeMinutes,
       sound: sound ?? this.sound,
+      walk: walk ?? this.walk,
       armedFor: armedFor != null ? armedFor() : this.armedFor,
     );
   }
@@ -100,6 +106,7 @@ class AlarmConfig {
         'enabled': enabled,
         'snoozeMinutes': snoozeMinutes,
         'sound': sound.name,
+        'walk': walk,
         'armedFor': armedFor?.millisecondsSinceEpoch,
       };
 
@@ -114,6 +121,7 @@ class AlarmConfig {
       snoozeMinutes: (json['snoozeMinutes'] as int? ?? 8)
           .clamp(minSnoozeMinutes, maxSnoozeMinutes),
       sound: AlarmSound.byName(json['sound'] as String?),
+      walk: json['walk'] as String? ?? 'pineLake',
       armedFor:
           armed == null ? null : DateTime.fromMillisecondsSinceEpoch(armed),
     );

@@ -8,6 +8,7 @@ import '../widgets/dog_sprite.dart';
 import '../widgets/pill_button.dart';
 import '../widgets/scene_background.dart';
 import 'format.dart';
+import '../game/stages.dart';
 import 'walk_screen.dart';
 
 class RingingScreen extends StatefulWidget {
@@ -65,7 +66,10 @@ class _RingingScreenState extends State<RingingScreen> {
                     icon: 'icon_paw',
                     onPressed: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                          builder: (_) => const WalkScreen()),
+                          builder: (_) => WalkScreen(
+                                stage: Stage.forAlarm(
+                                    c.ringingAlarm?.walk ?? 'pineLake'),
+                              )),
                     ),
                   ),
                   const SizedBox(height: 14),

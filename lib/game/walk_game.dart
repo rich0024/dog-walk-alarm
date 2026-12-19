@@ -9,19 +9,18 @@ import 'package:flutter/widgets.dart' show KeyEventResult;
 import 'package:flame/events.dart';
 
 import '../audio_ext.dart';
-import '../services/best_walk.dart';
+import '../services/stage_records.dart';
 import 'anim_atlas.dart';
 import 'course.dart';
 import 'dog.dart';
-import 'endless.dart';
 import 'obstacles.dart';
 import 'scenery.dart';
+import 'stages.dart';
 
 enum WalkStatus { playing, failed, won }
 
-/// The walk. With the alarm it is 10 m long; in [endless] mode (practice, or
-/// after the alarm walk with "Keep walking") obstacle stretches carry on past
-/// the 10 m lantern, getting harder, and the longest walk is saved.
+/// One stage of the walk, from the start to its finish lantern, timed.
+/// The best time for the stage is saved when it is finished.
 ///
 /// Controls come from the Flutter buttons drawn over it ([leftHeld],
 /// [rightHeld], [jumpDown]/[jumpPull]/[jumpUp]) or the keyboard.
@@ -29,37 +28,36 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
   WalkGame({
     this.music = false,
     this.sound = true,
-    bool endless = false,
-    this.bestStore = const BestWalk(),
-    int? seed,
-  }) : endless = ValueNotifier(endless),
-       _seed = seed ?? DateTime.now().millisecondsSinceEpoch;
+    required this.stage,
+    this.records = const StageRecords(),
+  });
 
   /// Play background music (practice walks; a real alarm is loud enough).
   final bool music;
   final bool sound;
-  final BestWalk bestStore;
-  int _seed;
+  final Stage stage;
+  final StageRecords records;
 
   /// Metres walked: where the dog is now, never less than 0.
   final progress = ValueNotifier<double>(0);
 
-  /// The farthest point reached this walk, in metres.
-  final distance = ValueNotifier<double>(0);
+  /// Seconds since the dog first moved this attempt.
+  final elapsed = ValueNotifier<double>(0);
+  bool _clockRunning = false;
 
-  /// The longest walk ever, in metres (as saved before this walk ended).
-  final best = ValueNotifier<double>(0);
-
-  /// Whether the walk goes on past 10 m.
-  final ValueNotifier<bool> endless;
+  /// The best time for this stage before this attempt, if any.
+  final best = ValueNotifier<double?>(null);
 
   final status = ValueNotifier<WalkStatus>(WalkStatus.playing);
 
   /// What ended the walk, when [status] is failed.
   Oops? oops;
 
-  /// Whether the walk that just ended beat the saved best.
+  /// Whether the finished walk beat the saved best time.
   bool newBest = false;
+
+  /// Stars earned by the finished walk, 1 to 3.
+  int stars = 0;
 
   /// Big-jump charge, 0..1, or null when the jump button isn't charging.
   final charge = ValueNotifier<double?>(null);
@@ -71,9 +69,6 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
   late final Dog dog;
   late final ObstacleKit _kit;
   final _obstacles = <Obstacle>[];
-  final _endlessParts = <Component>[];
-  late EndlessCourse _course;
-  int _nextMarker = Course.meters.toInt() + Endless.markerEvery;
   double _camX = 0;
 
   // Jump button state.
@@ -94,6 +89,7 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
 
   @override
   Future<void> onLoad() async {
+    Scene.current = stage.scene;
     _atlas = await AnimAtlas.load();
     camera.viewfinder.anchor = Anchor.topLeft;
     _fitCamera();
@@ -101,17 +97,16 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
     world.add(Backdrop(this));
     world.add(Twinkles(this, _atlas));
     _kit = await ObstacleKit.load(await _atlas.animation('ripple'));
-    for (final (m, kind) in Course.puddles) {
-      final p = PuddleHop(kind, Course.startX + m * Course.ppm)..build(_kit);
-      _obstacles.add(p);
-      world.addAll(p.parts);
+    for (final o in stage.build()) {
+      o.build(_kit);
+      _obstacles.add(o);
+      world.addAll(o.parts);
     }
-    _course = EndlessCourse(_seed);
-    best.value = await bestStore.load();
-    for (var m = 1; m < Course.meters; m++) {
-      world.add(MarkerPost(m, Course.startX + m * Course.ppm));
+    best.value = await records.best(stage);
+    for (var m = _markerStep; m < stage.metres; m += _markerStep) {
+      world.add(MarkerPost(m, _markerX(m)));
     }
-    world.add(FinishLantern(Course.finishX + 60));
+    world.add(FinishLantern(stage.finishX + 60));
     dog = Dog(_atlas);
     await world.add(dog);
     world.add(Foreground(this));
@@ -122,7 +117,10 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
       ]);
       _steps = await FlameAudio.loop('sfx/sfx_paw_steps.$audioExt', volume: 0);
       if (music) {
-        FlameAudio.bgm.play('music/music_game_loop.$audioExt', volume: 0.35);
+        FlameAudio.bgm.play(
+          'music/${stage.scene.music}.$audioExt',
+          volume: 0.35,
+        );
       }
     }
   }
@@ -146,9 +144,11 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
     if (sound) FlameAudio.play('sfx/$name.$audioExt', volume: volume);
   }
 
+  /// A post every metre on the 10 m walk, every 5 m on longer ones.
+  int get _markerStep => stage.metres <= Course.meters ? 1 : 5;
+
   @override
   void onRemove() {
-    _saveBest();
     _steps?.dispose();
     if (music) FlameAudio.bgm.stop();
     super.onRemove();
@@ -255,70 +255,41 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
   void restart() {
     _releaseInput();
     dog.reset();
-    // Snap the camera back to the start before laying out the new course,
-    // so its first stretches aren't generated around the old view and
-    // then culled as "behind" it.
     _camX = 0;
     camera.viewfinder.position = Vector2(_camX, 0);
-    _clearEndless();
+    _resetObstacles();
     _play('sfx_shake');
     status.value = WalkStatus.playing;
     progress.value = 0;
-    distance.value = 0;
+    elapsed.value = 0;
+    _clockRunning = false;
     oops = null;
     newBest = false;
+    stars = 0;
     _lastMarker = 0;
     _statusTimer = 0;
     jumpCancel();
   }
 
-  /// After the alarm walk: carry on past the lantern.
-  void keepWalking() {
-    endless.value = true;
-    dog.state = DogState.idle;
-    _statusTimer = 0;
-    status.value = WalkStatus.playing;
-  }
-
-  /// Removes the stretches past the lantern; a new walk lays out new ones.
-  void _clearEndless() {
-    _obstacles.removeWhere((o) => o.startX > Course.finishX);
-    world.removeAll(_endlessParts);
-    _endlessParts.clear();
-    _course = EndlessCourse(++_seed);
-    _nextMarker = Course.meters.toInt() + Endless.markerEvery;
-  }
-
-  /// Adds stretches and marker posts ahead of the camera, and drops the
-  /// ones far behind it.
-  void _extendCourse() {
-    final ahead = _camX + viewWidth * 2.5;
-    while (_course.nextX < ahead) {
-      for (final o in _course.next()) {
-        o.build(_kit);
-        _obstacles.add(o);
-        _endlessParts.addAll(o.parts);
-        world.addAll(o.parts);
-      }
-    }
-    while (_markerX(_nextMarker) < ahead) {
-      final post = MarkerPost(_nextMarker, _markerX(_nextMarker));
-      _endlessParts.add(post);
-      world.add(post);
-      _nextMarker += Endless.markerEvery;
-    }
-    final behind = _camX - 1600;
-    for (final o in _obstacles.where((o) => o.endX < behind).toList()) {
-      if (o.startX <= Course.finishX) continue;
-      _obstacles.remove(o);
+  /// Puts every obstacle back as it was at the start, so each attempt
+  /// at the stage is the same.
+  void _resetObstacles() {
+    for (final o in _obstacles) {
       world.removeAll(o.parts);
-      _endlessParts.removeWhere(o.parts.contains);
+    }
+    _obstacles.clear();
+    for (final o in stage.build()) {
+      o.build(_kit);
+      _obstacles.add(o);
+      world.addAll(o.parts);
     }
   }
 
   /// Where the post for metre [m] goes, nudged out of any stretch.
   double _markerX(int m) {
     var x = Course.startX + m * Course.ppm;
+    // The 10 m walk keeps a post at every metre, as it always has.
+    if (_markerStep == 1) return x;
     for (final o in _obstacles) {
       if (x > o.startX - 80 && x < o.endX + 80) x = o.endX + 80;
     }
@@ -330,10 +301,15 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
     dt = math.min(dt, 1 / 20);
     super.update(dt);
     if (!isLoaded || !dog.isLoaded) return;
-    if (endless.value) _extendCourse();
     final playing = status.value == WalkStatus.playing;
+    // A dog standing on a raft or a tipping plank moves with it.
+    final riding = playing && dog.grounded ? _floorUnder() : null;
     for (final o in _obstacles) {
       if (playing || o is! PuddleHop) o.update(dt, dog);
+    }
+    if (riding != null && status.value == WalkStatus.playing) {
+      dog.position.x += riding.dx;
+      dog.position.y = riding.topAt(dog.position.x);
     }
     switch (status.value) {
       case WalkStatus.playing:
@@ -351,6 +327,11 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
 
   void _updatePlaying(double dt) {
     final d = dog;
+    if (_clockRunning) {
+      elapsed.value += dt;
+    } else if (leftHeld || rightHeld || _jumpHeld) {
+      _clockRunning = true;
+    }
 
     // Charging a big jump.
     if (_jumpHeld && d.grounded && !_underCover(d.position.x)) {
@@ -373,9 +354,28 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
 
     if (!d.grounded) {
       final before = d.position.x;
-      final landed = d.updateAir(dt, landAt: _landAt);
+      // Walls first, so a dog stopped by the side of something lands on
+      // whatever it was stopped above.
+      final landed = d.updateAir(
+        dt,
+        landAt: (_, prevY, y) {
+          _airWalls(before);
+          return _landAt(d.position.x, prevY, y);
+        },
+      );
       _airWalls(before);
       if (landed) {
+        final under = _floorUnder();
+        if (under != null && under.spring > 0) {
+          // A bouncy top sends the dog straight back up, high.
+          under.bounced = true;
+          _play('sfx_jump_big', volume: 0.7);
+          // It springs from the middle of the cap, so every bounce is the
+          // same.
+          d.position.x = (under.left + under.right) / 2;
+          d.launch(up: under.spring, forward: d.facing * 360, big: true);
+          return;
+        }
         _play('sfx_land', volume: 0.6);
         _dust();
         d.state = DogState.idle;
@@ -421,25 +421,14 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
 
     d.position.x = math.max(d.position.x, Course.backLimitX);
     final raw = (d.position.x - Course.startX) / Course.ppm;
-    final m = endless.value
-        ? math.max(0.0, raw)
-        : raw.clamp(0.0, Course.meters).toDouble();
+    final m = raw.clamp(0.0, stage.metres).toDouble();
     progress.value = m;
-    if (m > distance.value) distance.value = m;
-    final markerStep = m < Course.meters ? 1 : Endless.markerEvery;
-    final marker = (m / markerStep).floor() * markerStep;
+    final marker = (m / _markerStep).floor() * _markerStep;
     if (marker > _lastMarker) {
       _lastMarker = marker;
-      if (m < Course.meters || endless.value) {
-        _play(
-          marker == Course.meters ? 'sfx_happy_yips' : 'sfx_marker_chime',
-          volume: 0.5,
-        );
-      }
+      if (m < stage.metres) _play('sfx_marker_chime', volume: 0.5);
     }
-    if (!endless.value && d.position.x >= Course.finishX && d.grounded) {
-      _win();
-    }
+    if (d.position.x >= stage.finishX && d.grounded) _win();
   }
 
   // ---- Ground, water and things overhead -----------------------------------
@@ -450,11 +439,21 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
     }
   }
 
+  /// The floor the paws are standing on, if any.
+  Floor? _floorUnder() {
+    final x = dog.position.x, y = dog.position.y;
+    for (final f in _floors) {
+      if (f.holds(x) && (f.topAt(x) - y).abs() < 3) return f;
+    }
+    return null;
+  }
+
   /// The highest surface under [x] that the paws at [feetY] can stand on.
   double _supportAt(double x, double feetY) {
     var y = Course.groundY;
     for (final f in _floors) {
-      if (f.holds(x) && f.top >= feetY - 30 && f.top < y) y = f.top;
+      final t = f.topAt(x);
+      if (f.holds(x) && t >= feetY - 30 && t < y) y = t;
     }
     return y;
   }
@@ -463,8 +462,10 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
   double? _landAt(double x, double prevY, double y) {
     double? land;
     for (final f in _floors) {
-      if (f.holds(x) && prevY <= f.top + 1 && y >= f.top) {
-        if (land == null || f.top < land) land = f.top;
+      final t = f.topAt(x);
+      // A floor rising into the paws still catches them.
+      if (f.holds(x) && prevY <= t + 1 + math.max(0, -f.dy) && y >= t) {
+        if (land == null || t < land) land = t;
       }
     }
     return land ?? (y >= Course.groundY ? Course.groundY : null);
@@ -477,10 +478,13 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
     var nx = d.position.x + dx;
     const paw = Course.pawHalfWidth;
     for (final f in _floors) {
-      if (f.top >= y - 30) continue;
-      if (dx > 0 && d.position.x + paw <= f.left && nx + paw > f.left) {
+      if (dx > 0 &&
+          f.topAt(f.left) < y - 30 &&
+          d.position.x + paw <= f.left &&
+          nx + paw > f.left) {
         nx = f.left - paw;
       } else if (dx < 0 &&
+          f.topAt(f.right) < y - 30 &&
           d.position.x - paw >= f.right &&
           nx - paw < f.right) {
         nx = f.right + paw;
@@ -490,7 +494,9 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
     if (blocked != null) nx = blocked;
     d.position.x = nx;
     final under = _supportAt(nx, y);
-    if (under > y + 2) {
+    // Walking down a tilted plank follows it rather than falling.
+    final slopeDown = under < Course.groundY && under <= y + 26;
+    if (under > y + 2 && !slopeDown) {
       d.fall(dx.sign * Course.walkSpeed * 0.7);
     } else {
       d.position.y = under;
@@ -503,11 +509,14 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
     final d = dog;
     const paw = Course.pawHalfWidth;
     for (final f in _floors) {
-      if (d.position.y <= f.top + 6) continue;
-      if (before + paw <= f.left && d.position.x + paw > f.left) {
+      if (before + paw <= f.left &&
+          d.position.y > f.topAt(f.left) + 6 &&
+          d.position.x + paw > f.left) {
         d.position.x = f.left - paw;
         d.stopX();
-      } else if (before - paw >= f.right && d.position.x - paw < f.right) {
+      } else if (before - paw >= f.right &&
+          d.position.y > f.topAt(f.right) + 6 &&
+          d.position.x - paw < f.right) {
         d.position.x = f.right + paw;
         d.stopX();
       }
@@ -558,17 +567,10 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
 
   // ---- Endings ---------------------------------------------------------------
 
-  void _saveBest() {
-    final d = distance.value;
-    if (d > best.value) bestStore.save(d);
-  }
-
   void _fail(Oops kind) {
     _releaseInput();
     oops = kind;
-    newBest = endless.value && distance.value > best.value && best.value > 0;
-    _saveBest();
-    if (distance.value > best.value) best.value = distance.value;
+    _clockRunning = false;
     status.value = WalkStatus.failed;
     _statusTimer = 0;
     switch (kind) {
@@ -591,7 +593,7 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
               ),
             );
         _play('sfx_splash');
-      case Oops.spooked:
+      case Oops.spooked || Oops.ducks:
         dog.showPose('dog_sad');
       case Oops.pinecone:
         _play('sfx_land', volume: 0.7);
@@ -607,8 +609,13 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
 
   void _win() {
     _releaseInput();
+    _clockRunning = false;
+    final t = elapsed.value;
+    stars = stage.starsFor(t);
+    newBest = best.value == null || t < best.value!;
+    records.save(stage, t);
     status.value = WalkStatus.won;
-    progress.value = Course.meters;
+    progress.value = stage.metres;
     _statusTimer = 0;
     dog.state = DogState.win;
     dog.facing = 1;
@@ -634,9 +641,7 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
 
   void _updateCamera(double dt) {
     final w = viewWidth;
-    final right = endless.value
-        ? double.infinity
-        : math.max(0.0, Course.finishX + 520 - w);
+    final right = math.max(0.0, stage.finishX + 520 - w);
     final target = (dog.position.x - w * 0.36).clamp(0.0, right);
     // Ease towards the target so jumps don't jerk the view.
     _camX += (target - _camX) * math.min(1, dt * 6);

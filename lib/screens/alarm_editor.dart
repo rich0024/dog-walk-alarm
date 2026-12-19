@@ -1,6 +1,7 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../game/stages.dart';
 import '../models/alarm_config.dart';
 import '../services/alarm_controller.dart';
 import '../theme.dart';
@@ -38,6 +39,7 @@ class _AlarmEditorState extends State<_AlarmEditor> {
   late Set<int> _days;
   late int _snooze;
   late AlarmSound _sound;
+  late String _walk;
 
   @override
   void initState() {
@@ -48,6 +50,7 @@ class _AlarmEditorState extends State<_AlarmEditor> {
     _days = {...?a?.weekdays};
     _snooze = a?.snoozeMinutes ?? 8;
     _sound = a?.sound ?? AlarmSound.gentle;
+    _walk = a?.walk ?? 'pineLake';
   }
 
   bool get _ringingNow =>
@@ -63,7 +66,8 @@ class _AlarmEditorState extends State<_AlarmEditor> {
           minute: _minute,
           weekdays: _days,
           snoozeMinutes: _snooze,
-          sound: _sound);
+          sound: _sound,
+          walk: _walk);
     } else {
       await c.updateAlarm(a.copyWith(
           hour: _hour,
@@ -71,6 +75,7 @@ class _AlarmEditorState extends State<_AlarmEditor> {
           weekdays: _days,
           snoozeMinutes: _snooze,
           sound: _sound,
+          walk: _walk,
           enabled: true));
     }
     if (mounted) Navigator.of(context).pop();
@@ -160,6 +165,28 @@ class _AlarmEditorState extends State<_AlarmEditor> {
               ],
               selected: {_sound},
               onSelectionChanged: (v) => setState(() => _sound = v.first),
+            ),
+            const SizedBox(height: 16),
+            Text('Walk (10 m to stop the alarm)',
+                style: nunito(15, 700, color: Palette.muted)),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final s in Scene.values)
+                  ChoiceChip(
+                    label: Text(s.ready ? s.label : '${s.label} (soon)'),
+                    selected: _walk == s.name,
+                    onSelected:
+                        s.ready ? (_) => setState(() => _walk = s.name) : null,
+                  ),
+                ChoiceChip(
+                  label: const Text('Random'),
+                  selected: _walk == Stage.random,
+                  onSelected: (_) => setState(() => _walk = Stage.random),
+                ),
+              ],
             ),
             const SizedBox(height: 22),
             FilledButton(

@@ -7,6 +7,7 @@ import 'package:flame/sprite.dart';
 
 import 'anim_atlas.dart';
 import 'course.dart';
+import 'stages.dart';
 
 enum DogState {
   idle,
@@ -96,7 +97,7 @@ class Dog extends PositionComponent {
   /// Shows one of the still poses in assets/images/obstacles (dog_sad,
   /// dog_sniff, dog_flop), which face right.
   Future<void> showPose(String name) async {
-    _pose = await Flame.images.load('obstacles/$name.png');
+    _pose = await Flame.images.load(Scene.current.image('obstacles/$name.png'));
     state = DogState.pose;
   }
 

@@ -2,16 +2,16 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../game/stages.dart';
 import '../models/alarm_config.dart';
 import '../services/alarm_controller.dart';
-import '../services/best_walk.dart';
 import '../theme.dart';
 import '../widgets/dog_sprite.dart';
 import '../widgets/pill_button.dart';
 import '../widgets/scene_background.dart';
 import 'alarm_editor.dart';
 import 'format.dart';
-import 'walk_screen.dart';
+import 'walks_screen.dart';
 
 class AlarmListScreen extends StatefulWidget {
   const AlarmListScreen({super.key, required this.controller});
@@ -25,25 +25,13 @@ class AlarmListScreen extends StatefulWidget {
 class _AlarmListScreenState extends State<AlarmListScreen> {
   late final Timer _minuteTimer;
 
-  /// The longest walk so far, in metres (0 before the first one).
-  double _best = 0;
-
-  Future<void> _loadBest() async {
-    final b = await const BestWalk().load();
-    if (mounted) setState(() => _best = b);
-  }
-
-  Future<void> _walk() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const WalkScreen(practice: true)),
-    );
-    _loadBest();
-  }
+  Future<void> _walk() => Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const WalksScreen()),
+      );
 
   @override
   void initState() {
     super.initState();
-    _loadBest();
     // Keeps "Next alarm in ..." current.
     _minuteTimer =
         Timer.periodic(const Duration(seconds: 20), (_) => setState(() {}));
@@ -117,27 +105,13 @@ class _AlarmListScreenState extends State<AlarmListScreen> {
                           ),
                         ),
                 ),
-                if (_best > 0)
-                  Center(
-                    child: Container(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: const Color(0xCC24232A),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text('Best walk  ${_best.toStringAsFixed(1)} m',
-                          style: nunito(15, 800)),
-                    ),
-                  ),
                 Center(
                   child: SizedBox(
                     width: 210,
                     child: PillButton(
                       primary: false,
                       height: 46,
-                      label: 'Endless walk',
+                      label: 'Walks',
                       icon: 'icon_paw',
                       onPressed: _walk,
                     ),
@@ -222,7 +196,7 @@ class _AlarmCard extends StatelessWidget {
                             style: nunito(18, 700)),
                       ])),
                       const SizedBox(height: 2),
-                      Text('${daysSummary(alarm)}  ·  walk 10 m to stop',
+                      Text('${daysSummary(alarm)}  ·  ${walkLabel(alarm.walk)}',
                           style: nunito(14, 600, color: Palette.muted)),
                     ],
                   ),
@@ -281,3 +255,7 @@ class PillLike extends StatelessWidget {
         child: Text('Add an alarm', style: nunito(17, 800)),
       );
 }
+
+/// "Pine Lake Trail walk" or "Random walk", for an alarm's walk setting.
+String walkLabel(String walk) =>
+    walk == Stage.random ? 'Random walk' : '${Scene.byName(walk).label} walk';
