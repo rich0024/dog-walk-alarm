@@ -395,6 +395,13 @@ class _HoldButtonState extends State<_HoldButton> {
   }
 
   @override
+  void dispose() {
+    // Hidden while held (the end panel replaces the controls): let go.
+    if (_down) widget.onChanged(false);
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Semantics(
       button: true,

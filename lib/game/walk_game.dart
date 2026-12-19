@@ -217,6 +217,15 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
     dog.aimPower = null;
   }
 
+  /// Forgets held buttons and keys. The on-screen buttons are hidden while
+  /// the end panel shows, so their release can be missed.
+  void _releaseInput() {
+    leftHeld = false;
+    rightHeld = false;
+    _keyboardJump = false;
+    jumpCancel();
+  }
+
   @override
   KeyEventResult onKeyEvent(
     KeyEvent event,
@@ -244,8 +253,14 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
   // ---- Rules ---------------------------------------------------------------
 
   void restart() {
-    _clearEndless();
+    _releaseInput();
     dog.reset();
+    // Snap the camera back to the start before laying out the new course,
+    // so its first stretches aren't generated around the old view and
+    // then culled as "behind" it.
+    _camX = 0;
+    camera.viewfinder.position = Vector2(_camX, 0);
+    _clearEndless();
     _play('sfx_shake');
     status.value = WalkStatus.playing;
     progress.value = 0;
@@ -549,7 +564,7 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
   }
 
   void _fail(Oops kind) {
-    jumpCancel();
+    _releaseInput();
     oops = kind;
     newBest = endless.value && distance.value > best.value && best.value > 0;
     _saveBest();
@@ -591,7 +606,7 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
   }
 
   void _win() {
-    jumpCancel();
+    _releaseInput();
     status.value = WalkStatus.won;
     progress.value = Course.meters;
     _statusTimer = 0;
