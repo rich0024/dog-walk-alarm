@@ -89,6 +89,7 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
 
   @override
   Future<void> onLoad() async {
+    Scene.current = stage.scene;
     _atlas = await AnimAtlas.load();
     camera.viewfinder.anchor = Anchor.topLeft;
     _fitCamera();
@@ -116,7 +117,10 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
       ]);
       _steps = await FlameAudio.loop('sfx/sfx_paw_steps.$audioExt', volume: 0);
       if (music) {
-        FlameAudio.bgm.play('music/music_game_loop.$audioExt', volume: 0.35);
+        FlameAudio.bgm.play(
+          'music/${stage.scene.music}.$audioExt',
+          volume: 0.35,
+        );
       }
     }
   }

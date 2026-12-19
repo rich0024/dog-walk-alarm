@@ -7,17 +7,66 @@ import 'stretches.dart';
 /// The places the dog can walk. Each has three stages.
 enum Scene {
   pineLake('Pine Lake Trail', ready: true),
-  harvestOrchard('Harvest Orchard'),
+  harvestOrchard(
+    'Harvest Orchard',
+    ready: true,
+    music: 'music_orchard_loop',
+    art: {
+      'backgrounds/E2_mountain.png',
+      'backgrounds/E3_far_hills_tile.png',
+      'backgrounds/E4_mid_trees_tile.png',
+      'backgrounds/E5_ground_tile.png',
+      'backgrounds/E6_foreground_tile.png',
+      'obstacles/rock_ledge.png',
+      'obstacles/fallen_trunk.png',
+      'obstacles/groundhog_away.png',
+      'obstacles/groundhog_turn.png',
+      'obstacles/groundhog_look.png',
+      'obstacles/groundhog_dive.png',
+      'obstacles/burrow.png',
+      'obstacles/frog_sit.png',
+      'obstacles/frog_crouch.png',
+      'obstacles/frog_leap.png',
+      'obstacles/frog_land.png',
+      'obstacles/pinecone.png',
+      'obstacles/stump_short.png',
+      'obstacles/stump_medium.png',
+      'obstacles/stump_tall.png',
+      'props/puddle_small.png',
+      'props/puddle_medium.png',
+      'props/puddle_large.png',
+    },
+  ),
   christmasTown('Christmas Town'),
   cottageGarden('Cottage Garden'),
   lighthouseCove('Lighthouse Cove');
 
-  const Scene(this.label, {this.ready = false});
+  const Scene(
+    this.label, {
+    this.ready = false,
+    this.music = 'music_game_loop',
+    this.art = const {},
+  });
 
   final String label;
 
   /// Whether its art and stages are in the app yet.
   final bool ready;
+
+  /// The walk's music, in assets/audio/music/.
+  final String music;
+
+  /// Images this scene draws its own way, as paths under assets/images/.
+  /// The rest are shared with Pine Lake. Its own copies live under
+  /// `assets/images/scenes/<scene name>/`.
+  final Set<String> art;
+
+  /// Where image [rel] comes from in this scene.
+  String image(String rel) => art.contains(rel) ? 'scenes/$name/$rel' : rel;
+
+  /// The scene being walked. The scenery and obstacles load their
+  /// images through it, so a walk is set up by setting this first.
+  static Scene current = pineLake;
 
   static Iterable<Scene> get playable => values.where((s) => s.ready);
 
@@ -194,6 +243,40 @@ class Stage {
         _Stretch(Section.groundhog, 4),
         _Stretch(Section.stumps, 4),
       ], 23),
+    ],
+    Scene.harvestOrchard: [
+      Stage._(Scene.harvestOrchard, StageKind.alarm, const [], 0),
+      Stage._(Scene.harvestOrchard, StageKind.easy, const [
+        _Puddle(PuddleSize.small),
+        _Stretch(Section.drips, 0),
+        _Puddle(PuddleSize.medium),
+        _Stretch(Section.pinecones, 0),
+        _Puddle(PuddleSize.small),
+        _Stretch(Section.drips, 0),
+        _Puddle(PuddleSize.large),
+        _Stretch(Section.pinecones, 1),
+        _Puddle(PuddleSize.medium),
+        _Stretch(Section.drips, 1),
+        _Puddle(PuddleSize.large),
+      ], 31),
+      Stage._(Scene.harvestOrchard, StageKind.hard, const [
+        _Stretch(Section.drips, 2),
+        _Puddle(PuddleSize.medium),
+        _Stretch(Section.frogs, 2),
+        _Stretch(Section.pinecones, 3),
+        _Puddle(PuddleSize.large),
+        _Stretch(Section.groundhog, 2),
+        _Stretch(Section.stumps, 3),
+        _Stretch(Section.stones, 2),
+        _Puddle(PuddleSize.medium),
+        _Stretch(Section.frogs, 4),
+        _Stretch(Section.drips, 4),
+        _Stretch(Section.pinecones, 4),
+        _Puddle(PuddleSize.large),
+        _Stretch(Section.groundhog, 4),
+        _Stretch(Section.stones, 4),
+        _Stretch(Section.stumps, 4),
+      ], 37),
     ],
   };
 }

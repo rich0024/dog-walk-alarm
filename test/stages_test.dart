@@ -119,16 +119,28 @@ void main() {
     });
   }
 
-  test('the easy stage has only jump-over obstacles', () {
-    final easy = Stage.of(Scene.pineLake)[1].build();
-    expect(
-      easy.every((o) => o is PuddleHop || o is PineconeRoll || o is DripLedge),
-      isTrue,
-    );
+  test('easy stages have only jump-over obstacles', () {
+    for (final scene in Scene.playable) {
+      final easy = Stage.of(scene)[1].build();
+      expect(
+        easy.every(
+          (o) => o is PuddleHop || o is PineconeRoll || o is DripLedge,
+        ),
+        isTrue,
+        reason: scene.name,
+      );
+    }
+  });
+
+  test('every ready scene has its three stages', () {
+    for (final scene in Scene.playable) {
+      expect(Stage.of(scene).map((s) => s.kind), StageKind.values);
+    }
   });
 
   test('alarm walks use the chosen scene, or a ready one for random', () {
     expect(Stage.forAlarm('pineLake').kind, StageKind.alarm);
+    expect(Stage.forAlarm('harvestOrchard').scene, Scene.harvestOrchard);
     expect(Stage.forAlarm('christmasTown').scene, Scene.pineLake);
     expect(Stage.forAlarm(Stage.random).scene.ready, isTrue);
   });

@@ -5,6 +5,7 @@ import 'package:flame/components.dart';
 import 'package:flame/flame.dart';
 
 import 'course.dart';
+import 'stages.dart';
 import 'dog.dart';
 import 'scenery.dart';
 
@@ -65,14 +66,17 @@ class ObstacleKit {
 
   static Future<ObstacleKit> load(SpriteAnimation ripple) async {
     await Future.wait([
-      for (final f in _files) Flame.images.load('obstacles/$f.png'),
-      for (final p in PuddleSize.values) Flame.images.load('props/${p.file}'),
+      for (final f in _files)
+        Flame.images.load(Scene.current.image('obstacles/$f.png')),
+      for (final p in PuddleSize.values)
+        Flame.images.load(Scene.current.image('props/${p.file}')),
       Flame.images.load('ui/icons/icon_paw.png'),
     ]);
     return ObstacleKit._(ripple);
   }
 
-  Image image(String name) => Flame.images.fromCache('obstacles/$name.png');
+  Image image(String name) =>
+      Flame.images.fromCache(Scene.current.image('obstacles/$name.png'));
 }
 
 /// One stretch of the path with its own rules. Obstacles are plain objects:
@@ -847,7 +851,7 @@ void _addWater(List<Component> parts, ObstacleKit kit, double from, double to) {
   for (var i = 0; i < n; i++) {
     parts.add(
       Prop(
-        Flame.images.fromCache('props/${p.file}'),
+        Flame.images.fromCache(Scene.current.image('props/${p.file}')),
         Vector2(from + w * (i + 0.5), Course.groundY + 8 + p.height / 2),
         width: w + 60,
         height: p.height * 1.25,

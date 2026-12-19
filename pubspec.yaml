@@ -69,6 +69,9 @@ flutter:
     - assets/images/props/
     - assets/images/obstacles/
     - assets/images/scenes/
+    - assets/images/scenes/harvestOrchard/backgrounds/
+    - assets/images/scenes/harvestOrchard/obstacles/
+    - assets/images/scenes/harvestOrchard/props/
     - assets/images/ui/components/
     - assets/images/ui/icons/
     - assets/audio/alarms/

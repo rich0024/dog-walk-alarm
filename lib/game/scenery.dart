@@ -8,6 +8,7 @@ import 'package:flutter/painting.dart' show TextStyle, FontWeight;
 
 import 'anim_atlas.dart';
 import 'course.dart';
+import 'stages.dart';
 
 /// Read by the scenery to place itself relative to the camera.
 abstract interface class CameraInfo {
@@ -36,12 +37,13 @@ class Backdrop extends Component {
   @override
   Future<void> onLoad() async {
     final i = Flame.images;
-    _sky = await i.load('backgrounds/E1_sky.png');
-    _mountain = await i.load('backgrounds/E2_mountain.png');
+    String p(String f) => Scene.current.image('backgrounds/$f');
+    _sky = await i.load(p('E1_sky.png'));
+    _mountain = await i.load(p('E2_mountain.png'));
     _layers = [
-      _Layer(await i.load('backgrounds/E3_far_hills_tile.png'), 840, 0.15),
-      _Layer(await i.load('backgrounds/E4_mid_trees_tile.png'), 905, 0.4),
-      _Layer(await i.load('backgrounds/E5_ground_tile.png'), 1080, 1.0),
+      _Layer(await i.load(p('E3_far_hills_tile.png')), 840, 0.15),
+      _Layer(await i.load(p('E4_mid_trees_tile.png')), 905, 0.4),
+      _Layer(await i.load(p('E5_ground_tile.png')), 1080, 1.0),
     ];
   }
 
@@ -85,7 +87,8 @@ class Foreground extends Component {
 
   @override
   Future<void> onLoad() async =>
-      _image = await Flame.images.load('backgrounds/E6_foreground_tile.png');
+      _image = await Flame.images
+          .load(Scene.current.image('backgrounds/E6_foreground_tile.png'));
 
   @override
   void render(Canvas canvas) => drawTiled(
@@ -153,7 +156,8 @@ class Puddle extends PositionComponent {
 
   @override
   Future<void> onLoad() async =>
-      _sprite = Sprite(await Flame.images.load('props/${kind.file}'));
+      _sprite = Sprite(
+          await Flame.images.load(Scene.current.image('props/${kind.file}')));
 
   @override
   void update(double dt) => _ticker.update(dt);

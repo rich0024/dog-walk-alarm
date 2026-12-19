@@ -536,18 +536,24 @@ class _FailPanel extends StatelessWidget {
   final bool practice;
   final VoidCallback onRetry;
 
-  static String title(Oops? o) => switch (o) {
-    Oops.spooked => 'You spooked the groundhog',
-    Oops.pinecone => 'Bonk! A pinecone',
-    Oops.frog => 'Boing! A frog hopped on',
-    Oops.wet || null => 'Wet paws!',
+  static String title(Scene scene, Oops? o) => switch ((scene, o)) {
+    (Scene.harvestOrchard, Oops.spooked) => 'You startled the crow',
+    (Scene.harvestOrchard, Oops.pinecone) => 'Bonk! An apple',
+    (Scene.harvestOrchard, Oops.frog) => 'Oops! A bunny hopped by',
+    (_, Oops.spooked) => 'You spooked the groundhog',
+    (_, Oops.pinecone) => 'Bonk! A pinecone',
+    (_, Oops.frog) => 'Boing! A frog hopped on',
+    (_, Oops.wet || null) => 'Wet paws!',
   };
 
-  static String line(Oops? o) => switch (o) {
-    Oops.spooked => 'Sneak past while it looks away.',
-    Oops.pinecone => 'Hop over them as they roll by.',
-    Oops.frog => 'Jump while the frog sits still.',
-    Oops.wet || null => 'Keep those paws dry.',
+  static String line(Scene scene, Oops? o) => switch ((scene, o)) {
+    (Scene.harvestOrchard, Oops.spooked) => 'Sneak past while it pecks.',
+    (Scene.harvestOrchard, Oops.pinecone) => 'Hop over them as they roll by.',
+    (Scene.harvestOrchard, Oops.frog) => 'Jump while the bunny sits still.',
+    (_, Oops.spooked) => 'Sneak past while it looks away.',
+    (_, Oops.pinecone) => 'Hop over them as they roll by.',
+    (_, Oops.frog) => 'Jump while the frog sits still.',
+    (_, Oops.wet || null) => 'Keep those paws dry.',
   };
 
   @override
@@ -559,13 +565,13 @@ class _FailPanel extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            title(game.oops),
+            title(game.stage.scene, game.oops),
             textAlign: TextAlign.center,
             style: nunito(28, 800),
           ),
           const SizedBox(height: 2),
           Text(
-            line(game.oops),
+            line(game.stage.scene, game.oops),
             textAlign: TextAlign.center,
             style: nunito(15, 600, color: Palette.muted),
           ),
