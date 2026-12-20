@@ -16,6 +16,7 @@ import 'dog.dart';
 import 'obstacles.dart';
 import 'scenery.dart';
 import 'stages.dart';
+import 'wardrobe.dart';
 
 enum WalkStatus { playing, failed, won }
 
@@ -30,6 +31,7 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
     this.sound = true,
     required this.stage,
     this.records = const StageRecords(),
+    this.alarm = false,
   });
 
   /// Play background music (practice walks; a real alarm is loud enough).
@@ -37,6 +39,10 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
   final bool sound;
   final Stage stage;
   final StageRecords records;
+
+  /// A walk to turn off a ringing alarm: it pays its stars (up to the
+  /// daily cap) even without a new best.
+  final bool alarm;
 
   /// Metres walked: where the dog is now, never less than 0.
   final progress = ValueNotifier<double>(0);
@@ -58,6 +64,9 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
 
   /// Stars earned by the finished walk, 1 to 3.
   int stars = 0;
+
+  /// Stars this walk paid into the shop.
+  int earned = 0;
 
   /// Big-jump charge, 0..1, or null when the jump button isn't charging.
   final charge = ValueNotifier<double?>(null);
@@ -613,7 +622,12 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
     final t = elapsed.value;
     stars = stage.starsFor(t);
     newBest = best.value == null || t < best.value!;
+    final before = best.value == null ? 0 : stage.starsFor(best.value!);
     records.save(stage, t);
+    earned = alarm
+        ? Wardrobe.payAlarm(stars)
+        : Wardrobe.stageReward(stars, before);
+    if (!alarm) Wardrobe.earn(earned);
     status.value = WalkStatus.won;
     progress.value = stage.metres;
     _statusTimer = 0;

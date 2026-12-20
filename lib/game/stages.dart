@@ -1,8 +1,11 @@
 import 'dart:math' as math;
 
+import 'accessories.dart';
+import 'breeds.dart';
 import 'course.dart';
 import 'obstacles.dart';
 import 'stretches.dart';
+import 'wardrobe.dart';
 
 /// The images a scene redraws to reskin every obstacle and the scenery.
 const _reskin = {
@@ -51,21 +54,6 @@ const _garden = {
   'obstacles/stump_tall.png',
 };
 
-/// The dog's sheets and poses with its winter outfit on.
-const _outfit = {
-  'anim/walk.png',
-  'anim/jump_small.png',
-  'anim/charge.png',
-  'anim/jump_big.png',
-  'anim/turn.png',
-  'anim/fail.png',
-  'anim/shake.png',
-  'anim/win.png',
-  'obstacles/dog_sad.png',
-  'obstacles/dog_sniff.png',
-  'obstacles/dog_flop.png',
-};
-
 /// The places the dog can walk. Each has three stages.
 enum Scene {
   pineLake(
@@ -90,7 +78,7 @@ enum Scene {
     'Christmas Town',
     ready: true,
     music: 'music_christmas_loop',
-    art: {..._reskin, ..._outfit, 'obstacles/sled.png'},
+    art: {..._reskin, 'obstacles/sled.png'},
     extras: ['sled'],
   ),
   cottageGarden(
@@ -155,14 +143,29 @@ enum Scene {
     lighthouseCove => 'pool_float',
   };
 
-  /// Where image [rel] comes from in this scene.
-  String image(String rel) => art.contains(rel) ? 'scenes/$name/$rel' : rel;
+  /// Where image [rel] comes from in this scene, for [breed] (the
+  /// chosen dog by default).
+  String image(String rel, [Breed? breed]) => (breed ?? Breed.current.value)
+      .image(rel, art.contains(rel) ? 'scenes/$name/$rel' : null);
+
+  /// The picture of this place on the menus, with the chosen dog in it.
+  String get thumbnail {
+    final b = Breed.current.value;
+    return b == Breed.bichon
+        ? 'assets/images/scenes/$name.jpg'
+        : 'assets/images/dogs/${b.name}/scenes/$name.jpg';
+  }
 
   /// The scene being walked. The scenery and obstacles load their
   /// images through it, so a walk is set up by setting this first.
   static Scene current = pineLake;
 
   static Iterable<Scene> get playable => values.where((s) => s.ready);
+
+  /// What the dog needs from the shop to walk here, if anything. Christmas
+  /// Town is snowy, so it takes the snow boots (worn there by themselves,
+  /// with whatever else the dog has on).
+  Item? get needs => this == christmasTown ? Item.snowBoots : null;
 
   static Scene byName(String? name) => values.firstWhere(
     (s) => s.name == name && s.ready,
@@ -180,6 +183,32 @@ enum StageKind {
 
   final String label;
   final String blurb;
+}
+
+/// How long an alarm's wake-up walk is. Normal is the 10 m alarm stage.
+enum WalkLength {
+  short('Short', 5, [(1.8, PuddleSize.small), (3.4, PuddleSize.small)]),
+  normal('Normal', 10, Course.puddles),
+  long('Long', 20, [
+    (2.5, PuddleSize.small),
+    (5, PuddleSize.medium),
+    (7.5, PuddleSize.large),
+    (10.5, PuddleSize.small),
+    (13, PuddleSize.medium),
+    (15.5, PuddleSize.large),
+    (18, PuddleSize.medium),
+  ]);
+
+  const WalkLength(this.label, this.metres, this.puddles);
+
+  final String label;
+  final double metres;
+
+  /// Where the puddles sit, in metres from the start.
+  final List<(double, PuddleSize)> puddles;
+
+  static WalkLength byName(String? name) =>
+      values.firstWhere((l) => l.name == name, orElse: () => normal);
 }
 
 /// One step of a stage layout: a puddle, or a stretch at a level.
@@ -200,11 +229,12 @@ class _Stretch extends _Step {
 
 /// A fixed walk with a finish lantern and a best time.
 class Stage {
-  Stage._(this.scene, this.kind, this._steps, this._seed) {
+  Stage._(this.scene, this.kind, this._steps, this._seed,
+      [this.length = WalkLength.normal]) {
     final last = build().lastOrNull;
     final end = last == null ? Course.startX : last.endX + 500;
     metres = kind == StageKind.alarm
-        ? Course.meters
+        ? length.metres
         : (((end - Course.startX) / Course.ppm) / 5).ceil() * 5.0;
   }
 
@@ -213,10 +243,15 @@ class Stage {
   final List<_Step> _steps;
   final int _seed;
 
-  /// Length, in metres. The alarm stage is always 10 m.
+  /// For an alarm walk, how long it is. 10 m unless the alarm says so.
+  final WalkLength length;
+
+  /// Length, in metres.
   late final double metres;
 
-  String get id => '${scene.name}_${kind.name}';
+  String get id => kind == StageKind.alarm && length != WalkLength.normal
+      ? '${scene.name}_${kind.name}_${length.name}'
+      : '${scene.name}_${kind.name}';
   int get number => kind.index + 1;
   double get finishX => Course.startX + metres * Course.ppm;
 
@@ -256,7 +291,7 @@ class Stage {
   List<Obstacle> build() {
     if (kind == StageKind.alarm) {
       return [
-        for (final (m, size) in Course.puddles)
+        for (final (m, size) in length.puddles)
           PuddleHop(size, Course.startX + m * Course.ppm),
       ];
     }
@@ -294,12 +329,22 @@ class Stage {
 
   /// The alarm stage for an alarm's walk setting: a scene name, or
   /// [random] for any ready scene.
-  static Stage forAlarm(String walk, {math.Random? rng}) {
-    final ready = Scene.playable.toList();
+  static Stage forAlarm(
+    String walk, {
+    WalkLength length = WalkLength.normal,
+    math.Random? rng,
+  }) {
+    // A scene the dog can't walk yet (no winter outfit) falls back to
+    // Pine Lake, so the alarm always has a walk that turns it off.
+    final ready = Scene.playable.where(Wardrobe.canWalk).toList();
+    final named = Scene.byName(walk);
     final scene = walk == random
         ? ready[(rng ?? math.Random()).nextInt(ready.length)]
-        : Scene.byName(walk);
-    return of(scene).first;
+        : Wardrobe.canWalk(named)
+            ? named
+            : Scene.pineLake;
+    if (length == WalkLength.normal) return of(scene).first;
+    return Stage._(scene, StageKind.alarm, const [], 0, length);
   }
 
   static const random = 'random';

@@ -4,7 +4,9 @@ import '../audio_ext.dart';
 enum AlarmSound {
   gentle('Gentle', 'alarm_gentle_loop'),
   playful('Playful', 'alarm_playful_loop'),
-  bells('Bells', 'alarm_bells_loop');
+  bells('Bells', 'alarm_bells_loop'),
+  birds('Birdsong', 'alarm_birds_loop'),
+  musicBox('Music box', 'alarm_musicbox_loop');
 
   const AlarmSound(this.label, this.fileStem);
 
@@ -42,6 +44,7 @@ class AlarmConfig {
     this.snoozeMinutes = 8,
     this.sound = AlarmSound.gentle,
     this.walk = 'pineLake',
+    this.walkLength = 'normal',
     this.armedFor,
   });
 
@@ -58,6 +61,9 @@ class AlarmConfig {
 
   /// Where the walk that stops it happens: a scene name, or "random".
   final String walk;
+
+  /// How long the walk is: a [WalkLength] name (short, normal, long).
+  final String walkLength;
 
   /// The moment the alarm is currently scheduled to ring, if it is armed.
   final DateTime? armedFor;
@@ -83,6 +89,7 @@ class AlarmConfig {
     int? snoozeMinutes,
     AlarmSound? sound,
     String? walk,
+    String? walkLength,
     DateTime? Function()? armedFor,
   }) {
     return AlarmConfig(
@@ -94,6 +101,7 @@ class AlarmConfig {
       snoozeMinutes: snoozeMinutes ?? this.snoozeMinutes,
       sound: sound ?? this.sound,
       walk: walk ?? this.walk,
+      walkLength: walkLength ?? this.walkLength,
       armedFor: armedFor != null ? armedFor() : this.armedFor,
     );
   }
@@ -107,6 +115,7 @@ class AlarmConfig {
         'snoozeMinutes': snoozeMinutes,
         'sound': sound.name,
         'walk': walk,
+        'walkLength': walkLength,
         'armedFor': armedFor?.millisecondsSinceEpoch,
       };
 
@@ -122,6 +131,7 @@ class AlarmConfig {
           .clamp(minSnoozeMinutes, maxSnoozeMinutes),
       sound: AlarmSound.byName(json['sound'] as String?),
       walk: json['walk'] as String? ?? 'pineLake',
+      walkLength: json['walkLength'] as String? ?? 'normal',
       armedFor:
           armed == null ? null : DateTime.fromMillisecondsSinceEpoch(armed),
     );

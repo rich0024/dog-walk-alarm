@@ -8,6 +8,7 @@ import '../widgets/dog_sprite.dart';
 import '../widgets/pill_button.dart';
 import '../widgets/scene_background.dart';
 import 'format.dart';
+import '../game/dog_lines.dart';
 import '../game/stages.dart';
 import 'walk_screen.dart';
 
@@ -22,6 +23,7 @@ class RingingScreen extends StatefulWidget {
 
 class _RingingScreenState extends State<RingingScreen> {
   late final Timer _timer;
+  final _line = DogLines.morning();
 
   @override
   void initState() {
@@ -59,7 +61,8 @@ class _RingingScreenState extends State<RingingScreen> {
                   Text(clock(now), style: nunito(104, 800)),
                   Text(longDate(now), style: nunito(20, 700)),
                   const SizedBox(height: 6),
-                  Text('Time for a walk!', style: nunito(20, 700)),
+                  Text(_line,
+                      textAlign: TextAlign.center, style: nunito(20, 700)),
                   const Spacer(),
                   PillButton(
                     label: 'Walk the dog',
@@ -68,7 +71,10 @@ class _RingingScreenState extends State<RingingScreen> {
                       MaterialPageRoute<void>(
                           builder: (_) => WalkScreen(
                                 stage: Stage.forAlarm(
-                                    c.ringingAlarm?.walk ?? 'pineLake'),
+                                  c.ringingAlarm?.walk ?? 'pineLake',
+                                  length: WalkLength.byName(
+                                      c.ringingAlarm?.walkLength),
+                                ),
                               )),
                     ),
                   ),

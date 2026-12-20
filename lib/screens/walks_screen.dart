@@ -1,9 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../game/breeds.dart';
 import '../game/stages.dart';
+import '../game/wardrobe.dart';
 import '../services/stage_records.dart';
 import '../theme.dart';
+import '../widgets/dog_sprite.dart';
+import '../widgets/pill_button.dart';
 import '../widgets/stars.dart';
+import 'shop_screen.dart';
 import 'format.dart';
 import 'walk_screen.dart';
 
@@ -39,9 +44,49 @@ class _WalksScreenState extends State<WalksScreen> {
   }
 
   Future<void> _open(Scene s) async {
+    if (!Wardrobe.canWalk(s)) return _locked(s);
     await Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (_) => StagesScreen(scene: s)));
     _load();
+  }
+
+  /// Says what the scene needs, and offers the shop.
+  Future<void> _locked(Scene s) async {
+    final item = s.needs!;
+    final shop = await showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: Palette.navy,
+      builder: (context) => Padding(
+        padding: const EdgeInsets.fromLTRB(24, 22, 24, 28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            DogSprite('walk', height: 130, scene: s, wear: const {}),
+            Text('${s.label} is snowy!',
+                textAlign: TextAlign.center, style: nunito(24, 800)),
+            const SizedBox(height: 6),
+            Text(
+              '${Breed.called(capital: true)} needs ${item.label.toLowerCase()} '
+              'to keep those paws warm here. Trade ${item.price} stars for '
+              'them in the star shop.',
+              textAlign: TextAlign.center,
+              style: nunito(16, 600, color: Palette.muted),
+            ),
+            const SizedBox(height: 16),
+            PillButton(
+              label: 'Go to the star shop',
+              icon: 'icon_paw',
+              height: 54,
+              onPressed: () => Navigator.pop(context, true),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (shop != true || !mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => ShopScreen(focus: item)));
+    if (mounted) setState(() {});
   }
 
   @override
@@ -95,7 +140,7 @@ class _SceneCard extends StatelessWidget {
               child: Opacity(
                 opacity: scene.ready ? 1 : 0.55,
                 child: Image.asset(
-                  'assets/images/scenes/${scene.name}.jpg',
+                  scene.thumbnail,
                   fit: BoxFit.cover,
                 ),
               ),
@@ -116,14 +161,20 @@ class _SceneCard extends StatelessWidget {
                 child: Row(
                   children: [
                     Expanded(child: Text(scene.label, style: nunito(22, 800))),
-                    if (scene.ready)
+                    if (scene.ready && !Wardrobe.canWalk(scene)) ...[
+                      const Icon(Icons.lock_rounded,
+                          color: Palette.cream, size: 20),
+                      const SizedBox(width: 4),
+                      Text('Needs ${scene.needs!.label}',
+                          style: nunito(15, 700)),
+                    ] else if (scene.ready)
                       Text('$stars / 9', style: nunito(16, 800))
                     else
                       Text(
                         'Coming soon',
                         style: nunito(15, 700, color: Palette.muted),
                       ),
-                    if (scene.ready)
+                    if (scene.ready && Wardrobe.canWalk(scene))
                       const Icon(
                         Icons.star_rounded,
                         color: Palette.orange,
@@ -188,7 +239,7 @@ class _StagesScreenState extends State<StagesScreen> {
           ClipRRect(
             borderRadius: BorderRadius.circular(22),
             child: Image.asset(
-              'assets/images/scenes/${widget.scene.name}.jpg',
+              widget.scene.thumbnail,
               fit: BoxFit.cover,
             ),
           ),
