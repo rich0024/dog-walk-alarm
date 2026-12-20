@@ -241,6 +241,17 @@ Future<Image> dogImage(String rel,
     for (final (o, i) in overs) i.recolored ? '$o#${i.name}' : o,
   ].join('+');
   if (Flame.images.containsKey(key)) return Flame.images.fromCache(key);
+  // Two widgets can ask for the same dog at once (the menu card and the
+  // picker). Build it once: adding a second copy to the cache disposes
+  // the first while it is still on screen.
+  return _building[key] ??= _combine(key, base, overs)
+      .whenComplete(() => _building.remove(key));
+}
+
+final _building = <String, Future<Image>>{};
+
+Future<Image> _combine(
+    String key, String base, List<(String, Item)> overs) async {
   final a = await Flame.images.load(base);
   final rec = PictureRecorder();
   final canvas = Canvas(rec)..drawImage(a, Offset.zero, Paint());
