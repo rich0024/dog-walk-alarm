@@ -23,11 +23,24 @@ abstract final class Course {
   static const double bigJumpForwardMin = 480;
   static const double bigJumpForwardExtra = 320;
 
-  /// How long jump must be held before it becomes a charged big jump.
-  static const double chargeDelay = 0.18;
+  /// Seconds the super jump button takes to charge from its lowest to its
+  /// highest power. Slow on purpose, so the player can pick a distance.
+  static const double superChargeTime = 1.6;
 
-  /// Logical pixels of pull-back for a full-power big jump.
-  static const double fullPull = 110;
+  /// Seconds the charge stays at full power before it starts over.
+  static const double superHoldAtMax = 0.45;
+
+  /// Power of a super jump that is let go straight away.
+  static const double superMinPower = 0.2;
+
+  /// Super jump power after [held] seconds of holding: it climbs slowly,
+  /// waits a moment at full power, then drops back and climbs again.
+  static double superPower(double held) {
+    const cycle = superChargeTime + superHoldAtMax;
+    final t = held % cycle;
+    if (t >= superChargeTime) return 1;
+    return superMinPower + (1 - superMinPower) * t / superChargeTime;
+  }
 
   /// Half-width of the paws that must stay out of the water.
   static const double pawHalfWidth = 25;

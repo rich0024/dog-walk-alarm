@@ -38,10 +38,12 @@ class WalkScreen extends StatefulWidget {
 
 class _WalkScreenState extends State<WalkScreen> {
   late final WalkGame _game =
-      widget.game ?? WalkGame(
-          music: widget.practice,
-          alarm: !widget.practice,
-          stage: widget.stage);
+      widget.game ??
+      WalkGame(
+        music: widget.practice,
+        alarm: !widget.practice,
+        stage: widget.stage,
+      );
   WalkStatus _status = WalkStatus.playing;
   bool _showPanel = false;
   Timer? _panelTimer;
@@ -350,8 +352,8 @@ class _DistanceBar extends StatelessWidget {
   }
 }
 
-/// Left/right on the left thumb, jump on the right thumb. Hold jump and
-/// drag back to charge a big jump; let go to leap.
+/// Left/right on the left thumb; jump and super jump on the right thumb.
+/// Tap jump for a hop. Hold super jump to charge a leap and let go to jump.
 class _Controls extends StatelessWidget {
   const _Controls({required this.game});
 
@@ -379,7 +381,19 @@ class _Controls extends StatelessWidget {
               onChanged: (v) => game.rightHeld = v,
             ),
             const Spacer(),
-            _JumpButton(game: game),
+            _SuperJumpButton(game: game),
+            const SizedBox(width: 14),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 52),
+              child: _HoldButton(
+                image: 'btn_jump',
+                size: 92,
+                label: 'Jump',
+                onChanged: (v) {
+                  if (v) game.jump();
+                },
+              ),
+            ),
           ],
         ),
       ),
@@ -439,49 +453,50 @@ class _HoldButtonState extends State<_HoldButton> {
   }
 }
 
-class _JumpButton extends StatefulWidget {
-  const _JumpButton({required this.game});
+/// Hold to charge a super jump (the ring fills slowly, waits a moment when
+/// full, then starts over); let go to leap.
+class _SuperJumpButton extends StatefulWidget {
+  const _SuperJumpButton({required this.game});
 
   final WalkGame game;
 
   @override
-  State<_JumpButton> createState() => _JumpButtonState();
+  State<_SuperJumpButton> createState() => _SuperJumpButtonState();
 }
 
-class _JumpButtonState extends State<_JumpButton> {
-  Offset? _start;
+class _SuperJumpButtonState extends State<_SuperJumpButton> {
+  bool _down = false;
+
+  void _set(bool v, {bool cancel = false}) {
+    if (_down == v) return;
+    setState(() => _down = v);
+    final g = widget.game;
+    if (v) {
+      g.superDown();
+    } else if (cancel) {
+      g.superCancel();
+    } else {
+      g.superUp();
+    }
+  }
+
+  @override
+  void dispose() {
+    // Hidden while held (the end panel replaces the controls): let go.
+    if (_down) widget.game.superCancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final g = widget.game;
     return Semantics(
       button: true,
-      label: 'Jump. Hold and pull back for a big jump.',
+      label: 'Super jump. Hold to charge, let go to leap.',
       child: Listener(
-        onPointerDown: (e) {
-          setState(() => _start = e.position);
-          g.jumpDown();
-        },
-        onPointerMove: (e) {
-          final s = _start;
-          if (s == null) return;
-          // "Back" is away from where the dog is facing, plus downwards.
-          final d = e.position - s;
-          final back = -d.dx * g.dog.facing;
-          g.jumpPull(
-            back > 0
-                ? (Offset(back, d.dy.clamp(0, 999))).distance
-                : d.dy.clamp(0, 999).toDouble(),
-          );
-        },
-        onPointerUp: (_) {
-          setState(() => _start = null);
-          g.jumpUp();
-        },
-        onPointerCancel: (_) {
-          setState(() => _start = null);
-          g.jumpCancel();
-        },
+        onPointerDown: (_) => _set(true),
+        onPointerUp: (_) => _set(false),
+        onPointerCancel: (_) => _set(false, cancel: true),
         child: SizedBox(
           width: 124,
           height: 124,
@@ -501,7 +516,7 @@ class _JumpButtonState extends State<_JumpButton> {
                   ),
                 ],
                 Image.asset(
-                  'assets/images/ui/components/btn_jump_${_start != null ? 'pressed' : 'idle'}.png',
+                  'assets/images/ui/components/btn_super_${_down ? 'pressed' : 'idle'}.png',
                   width: 100,
                 ),
               ],
@@ -679,10 +694,13 @@ class _WinPanel extends StatelessWidget {
             game.earned > 0
                 ? '+${game.earned} ${game.earned == 1 ? 'star' : 'stars'} for the shop'
                 : practice
-                    ? 'Beat your best stars to earn more for the shop'
-                    : 'Today\'s ${Wardrobe.alarmDailyMax} alarm stars are in',
-            style: nunito(16, 700, color: Palette.muted)
-                .copyWith(shadows: _shadow),
+                ? 'Beat your best stars to earn more for the shop'
+                : 'Today\'s ${Wardrobe.alarmDailyMax} alarm stars are in',
+            style: nunito(
+              16,
+              700,
+              color: Palette.muted,
+            ).copyWith(shadows: _shadow),
           ),
           if (!practice) ...[
             Text(
@@ -691,8 +709,11 @@ class _WinPanel extends StatelessWidget {
             ),
             Text(
               'Alarm off',
-              style: nunito(15, 700, color: Palette.muted)
-                  .copyWith(shadows: _shadow),
+              style: nunito(
+                15,
+                700,
+                color: Palette.muted,
+              ).copyWith(shadows: _shadow),
             ),
           ],
           const SizedBox(height: 14),
