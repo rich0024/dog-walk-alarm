@@ -68,7 +68,8 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
   /// Stars this walk paid into the shop.
   int earned = 0;
 
-  /// Big-jump charge, 0..1, or null when the jump button isn't charging.
+  /// Super jump charge, 0..1, or null when the super jump button isn't
+  /// charging.
   final charge = ValueNotifier<double?>(null);
 
   bool leftHeld = false;
@@ -80,11 +81,11 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
   final _obstacles = <Obstacle>[];
   double _camX = 0;
 
-  // Jump button state.
-  bool _jumpHeld = false;
-  double _jumpHeldFor = 0;
-  double _pull = 0;
+  // Super jump button state.
+  bool _superHeld = false;
+  double _superHeldFor = 0;
   bool _keyboardJump = false;
+  bool _keyboardSuper = false;
 
   double _statusTimer = 0;
   int _lastMarker = 0;
@@ -177,51 +178,59 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
 
   // ---- Input ---------------------------------------------------------------
 
-  void jumpDown() {
+  /// A small jump, straight away. It goes the way the dog is walking.
+  void jump() {
     if (status.value != WalkStatus.playing) return;
-    _jumpHeld = true;
-    _jumpHeldFor = 0;
-    _pull = 0;
+    _clockRunning = true;
+    if (_superHeld || !dog.grounded) return;
+    if (dog.state == DogState.fail || dog.state == DogState.win) return;
+    if (_underCover(dog.position.x)) {
+      _play('sfx_ui_tap', volume: 0.4);
+      return;
+    }
+    final dir = rightHeld ? 1 : (leftHeld ? -1 : 0);
+    if (dir != 0) dog.facing = dir;
+    dog.launch(
+      up: Course.smallJumpUp,
+      forward: Course.smallJumpForward * dir,
+      big: false,
+    );
+    _play('sfx_jump_small');
   }
 
-  /// [pull] is how far the thumb has been dragged back, in logical pixels.
-  void jumpPull(double pull) => _pull = math.max(0, pull);
+  /// The super jump button went down: start charging.
+  void superDown() {
+    if (status.value != WalkStatus.playing) return;
+    _superHeld = true;
+    _superHeldFor = 0;
+  }
 
-  void jumpUp() {
-    if (!_jumpHeld) return;
-    _jumpHeld = false;
+  /// The super jump button was let go: leap with the charge built so far.
+  void superUp() {
+    if (!_superHeld) return;
+    _superHeld = false;
     final p = charge.value;
     charge.value = null;
     dog.aimPower = null;
+    if (p == null) return;
     if (status.value != WalkStatus.playing || !dog.grounded) return;
     if (dog.state == DogState.fail || dog.state == DogState.win) return;
     if (_underCover(dog.position.x)) {
       _play('sfx_ui_tap', volume: 0.4);
       return;
     }
-    if (p != null) {
-      final dir = dog.facing;
-      dog.launch(
-        up: Course.bigJumpUpMin + Course.bigJumpUpExtra * p,
-        forward:
-            (Course.bigJumpForwardMin + Course.bigJumpForwardExtra * p) * dir,
-        big: true,
-      );
-      _play('sfx_jump_big');
-    } else {
-      final dir = rightHeld ? 1 : (leftHeld ? -1 : 0);
-      if (dir != 0) dog.facing = dir;
-      dog.launch(
-        up: Course.smallJumpUp,
-        forward: Course.smallJumpForward * dir,
-        big: false,
-      );
-      _play('sfx_jump_small');
-    }
+    final dir = dog.facing;
+    dog.launch(
+      up: Course.bigJumpUpMin + Course.bigJumpUpExtra * p,
+      forward:
+          (Course.bigJumpForwardMin + Course.bigJumpForwardExtra * p) * dir,
+      big: true,
+    );
+    _play('sfx_jump_big');
   }
 
-  void jumpCancel() {
-    _jumpHeld = false;
+  void superCancel() {
+    _superHeld = false;
     charge.value = null;
     dog.aimPower = null;
   }
@@ -232,7 +241,8 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
     leftHeld = false;
     rightHeld = false;
     _keyboardJump = false;
-    jumpCancel();
+    _keyboardSuper = false;
+    superCancel();
   }
 
   @override
@@ -249,12 +259,19 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
     final space =
         keysPressed.contains(LogicalKeyboardKey.space) ||
         keysPressed.contains(LogicalKeyboardKey.arrowUp);
-    if (space && !_jumpHeld) {
-      _keyboardJump = true;
-      jumpDown();
-    } else if (!space && _jumpHeld && _keyboardJump) {
-      _keyboardJump = false;
-      jumpUp();
+    if (space && !_keyboardJump) jump();
+    _keyboardJump = space;
+    final sup =
+        keysPressed.contains(LogicalKeyboardKey.shiftLeft) ||
+        keysPressed.contains(LogicalKeyboardKey.shiftRight) ||
+        keysPressed.contains(LogicalKeyboardKey.keyS) ||
+        keysPressed.contains(LogicalKeyboardKey.arrowDown);
+    if (sup && !_superHeld) {
+      _keyboardSuper = true;
+      superDown();
+    } else if (!sup && _superHeld && _keyboardSuper) {
+      _keyboardSuper = false;
+      superUp();
     }
     return KeyEventResult.handled;
   }
@@ -277,7 +294,7 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
     stars = 0;
     _lastMarker = 0;
     _statusTimer = 0;
-    jumpCancel();
+    superCancel();
   }
 
   /// Puts every obstacle back as it was at the start, so each attempt
@@ -338,26 +355,23 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
     final d = dog;
     if (_clockRunning) {
       elapsed.value += dt;
-    } else if (leftHeld || rightHeld || _jumpHeld) {
+    } else if (leftHeld || rightHeld || _superHeld) {
       _clockRunning = true;
     }
 
-    // Charging a big jump.
-    if (_jumpHeld && d.grounded && !_underCover(d.position.x)) {
-      _jumpHeldFor += dt;
-      final charging = _jumpHeldFor >= Course.chargeDelay || _pull > 12;
-      if (charging) {
-        if (charge.value == null) _play('sfx_charge', volume: 0.5);
-        final fromPull = _pull / Course.fullPull;
-        // Keyboard can't pull back, so holding longer charges instead.
-        final fromHold = _keyboardJump ? (_jumpHeldFor - 0.18) / 0.9 : 0.0;
-        final p = (0.2 + math.max(fromPull, fromHold)).clamp(0.0, 1.0);
-        charge.value = p;
-        d.aimPower = p;
-        if (d.state != DogState.charge) {
-          d.state = DogState.charge;
-          d.play('charge');
-        }
+    // Charging a super jump. It only builds while the dog stands on
+    // something, so holding the button mid-air charges from the landing.
+    if (_superHeld && d.grounded && !_underCover(d.position.x)) {
+      final before = charge.value;
+      _superHeldFor += dt;
+      final p = Course.superPower(_superHeldFor);
+      // A fresh climb (first press, or after the pause at full power).
+      if (before == null || p < before) _play('sfx_charge', volume: 0.5);
+      charge.value = p;
+      d.aimPower = p;
+      if (d.state != DogState.charge) {
+        d.state = DogState.charge;
+        d.play('charge');
       }
     }
 
@@ -412,7 +426,7 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
         d.state = DogState.idle;
       }
       if (d.grounded && _inWater()) return _fail(Oops.wet);
-    } else if (!_jumpHeld) {
+    } else if (!_superHeld) {
       d.state = DogState.idle;
     }
 

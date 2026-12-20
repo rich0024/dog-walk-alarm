@@ -16,7 +16,7 @@ void main() {
   });
 
   test('even the weakest big jump clears a large puddle', () {
-    const p = 0.2; // Minimum charge.
+    const p = Course.superMinPower;
     final d = jumpDistance(
       Course.bigJumpUpMin + Course.bigJumpUpExtra * p,
       Course.bigJumpForwardMin + Course.bigJumpForwardExtra * p,
@@ -32,7 +32,23 @@ void main() {
       final gap = (m1 - m0) * Course.ppm - a.width / 2 - b.width / 2;
       expect(gap, greaterThan(100), reason: 'between puddle ${i - 1} and $i');
     }
-    expect(list.last.$1 * Course.ppm + list.last.$2.width / 2,
-        lessThan(Course.meters * Course.ppm - 100));
+    expect(
+      list.last.$1 * Course.ppm + list.last.$2.width / 2,
+      lessThan(Course.meters * Course.ppm - 100),
+    );
+  });
+
+  test('super jump charge climbs slowly, waits at full, then starts over', () {
+    expect(Course.superPower(0), Course.superMinPower);
+    expect(Course.superPower(Course.superChargeTime / 2), closeTo(0.6, 1e-9));
+    expect(Course.superPower(Course.superChargeTime), 1);
+    expect(
+      Course.superPower(Course.superChargeTime + Course.superHoldAtMax - 0.01),
+      1,
+    );
+    expect(
+      Course.superPower(Course.superChargeTime + Course.superHoldAtMax + 0.01),
+      lessThan(0.3),
+    );
   });
 }

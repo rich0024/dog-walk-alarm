@@ -12,9 +12,11 @@ Built with Flutter and Flame for iOS and Android.
    ringing until the dog reaches the lantern.
 
 Controls in the walk: **left / right** buttons to walk, **paw** button to
-jump. Hold the paw button and drag back (away from where the dog faces) to
-charge a big jump; the dotted arc shows where it will land. Let go to leap.
-Small and medium puddles need a jump, large ones a big jump.
+jump, and the **super jump** button (paw with arrows) for a big jump. Hold
+super jump to charge it: the ring fills slowly and the dotted arc shows
+where the dog will land. A moment after it is full the charge starts over.
+Let go to leap. Small and medium puddles need a jump, large ones a super
+jump.
 
 The alarm list has a **Practice walk** that doesn't touch any alarm.
 
@@ -74,7 +76,7 @@ flutter run -d chrome  # quick look at the screens and the walk (no real alarms)
 button (alarms only ring while the page is open).
 
 In the browser preview, use the arrow keys to walk and Space to jump (hold
-Space to charge a big jump).
+Shift, S or the down arrow to charge a super jump).
 
 ## Updating the art
 
