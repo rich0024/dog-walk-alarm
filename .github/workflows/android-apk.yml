@@ -1,7 +1,8 @@
 name: Android APK
 
-# Builds an installable test APK (signed with the debug key) on every push.
-# Download it from the run's "Artifacts" section.
+# Builds an installable APK on every push. Download it from the run's "Artifacts" section.
+# With the ANDROID_KEYSTORE_* secrets set it is signed with the permanent release key, so
+# testers can update in place. Without them it gets a temporary key, and the artifact name says so.
 on:
   push:
   workflow_dispatch:
@@ -24,9 +25,40 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
+      - name: Load the release key
+        id: key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::warning::Release key secrets are not set; signing with a temporary key."
+            echo "suffix=-temporary-key" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode --ignore-garbage > "$RUNNER_TEMP/release.jks"
+          {
+            echo "storeFile=$RUNNER_TEMP/release.jks"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=dogwalk"
+            echo "keyPassword=$KEYSTORE_PASSWORD"
+          } > android/key.properties
       - run: flutter build apk --release
+      - name: Check the APK is signed with the release key
+        if: steps.key.outputs.suffix == ''
+        env:
+          # Public certificate fingerprint, not a secret.
+          EXPECTED: 58a78e1a6ae11daf83ebbbd48430182519fe49305c603707e2579329450df42e
+        run: |
+          apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$apksigner" verify --print-certs build/app/outputs/flutter-apk/app-release.apk | tee certs.txt
+          grep -q "$EXPECTED" certs.txt
+      - name: Remove the release key
+        if: always()
+        run: rm -f android/key.properties "$RUNNER_TEMP/release.jks"
       - uses: actions/upload-artifact@v4
         with:
-          name: dog-walk-alarm-apk
+          name: dog-walk-alarm-apk${{ steps.key.outputs.suffix }}
           path: build/app/outputs/flutter-apk/app-release.apk
           retention-days: 30
