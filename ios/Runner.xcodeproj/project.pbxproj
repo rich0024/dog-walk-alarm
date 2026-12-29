@@ -596,6 +596,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				DEVELOPMENT_TEAM = Y5J38J4LTD;
 				PRODUCT_BUNDLE_IDENTIFIER = com.rich0024.dogWalkAlarm;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
@@ -778,6 +779,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				DEVELOPMENT_TEAM = Y5J38J4LTD;
 				PRODUCT_BUNDLE_IDENTIFIER = com.rich0024.dogWalkAlarm;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
@@ -801,6 +803,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				DEVELOPMENT_TEAM = Y5J38J4LTD;
 				PRODUCT_BUNDLE_IDENTIFIER = com.rich0024.dogWalkAlarm;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
@@ -829,6 +832,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				DEVELOPMENT_TEAM = Y5J38J4LTD;
 				PRODUCT_BUNDLE_IDENTIFIER = com.rich0024.dogWalkAlarm.AlarmkitWidget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -861,6 +865,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				DEVELOPMENT_TEAM = Y5J38J4LTD;
 				PRODUCT_BUNDLE_IDENTIFIER = com.rich0024.dogWalkAlarm.AlarmkitWidget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -892,6 +897,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				DEVELOPMENT_TEAM = Y5J38J4LTD;
 				PRODUCT_BUNDLE_IDENTIFIER = com.rich0024.dogWalkAlarm.AlarmkitWidget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -924,6 +930,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				DEVELOPMENT_TEAM = Y5J38J4LTD;
 				PRODUCT_BUNDLE_IDENTIFIER = com.rich0024.dogWalkAlarm.NextAlarmWidget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -957,6 +964,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				DEVELOPMENT_TEAM = Y5J38J4LTD;
 				PRODUCT_BUNDLE_IDENTIFIER = com.rich0024.dogWalkAlarm.NextAlarmWidget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -989,6 +997,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				DEVELOPMENT_TEAM = Y5J38J4LTD;
 				PRODUCT_BUNDLE_IDENTIFIER = com.rich0024.dogWalkAlarm.NextAlarmWidget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
