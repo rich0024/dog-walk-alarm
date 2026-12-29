@@ -16,6 +16,7 @@ import 'dog.dart';
 import 'obstacles.dart';
 import 'scenery.dart';
 import 'stages.dart';
+import 'walk_music.dart';
 import 'wardrobe.dart';
 
 enum WalkStatus { playing, failed, won }
@@ -90,6 +91,7 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
   double _statusTimer = 0;
   int _lastMarker = 0;
   AudioPlayer? _steps;
+  bool _removed = false;
 
   @override
   double get cameraX => _camX;
@@ -126,10 +128,11 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
         for (final s in _sfx) 'sfx/$s.$audioExt',
       ]);
       _steps = await FlameAudio.loop('sfx/sfx_paw_steps.$audioExt', volume: 0);
-      if (music) {
-        FlameAudio.bgm.play(
+      // Closed while still loading: stay quiet.
+      if (music && !_removed) {
+        WalkMusic.shared.start(
+          this,
           'music/${stage.scene.music}.$audioExt',
-          volume: 0.35,
         );
       }
     }
@@ -160,7 +163,8 @@ class WalkGame extends FlameGame with KeyboardEvents implements CameraInfo {
   @override
   void onRemove() {
     _steps?.dispose();
-    if (music) FlameAudio.bgm.stop();
+    _removed = true;
+    if (music) WalkMusic.shared.stop(this);
     super.onRemove();
   }
 
