@@ -57,6 +57,10 @@ can create:
    `AlarmkitWidget`, tick only **Live Activity**, Finish, Activate.
 3. Quit Xcode and run `dart run flutter_alarmkit:setup`, then
    `dart run flutter_alarmkit:setup --doctor` to check.
+   Then run `git checkout ios/Runner/Info.plist`: the setup script adds
+   `NSBonjourServices` and `NSLocalNetworkUsageDescription` back, but the app
+   never uses the local network and App Review can reject the request. The
+   doctor lists those two keys as missing, which is fine.
 4. Set your signing team for both targets and `flutter run`.
 
 The widget source files in `ios/AlarmkitWidget/` and the `Info.plist` keys are

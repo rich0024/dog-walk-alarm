@@ -70,13 +70,9 @@
 	<true/>
 	<key>NSAlarmKitUsageDescription</key>
 	<string>Dog Walk Alarm uses alarms so your wake-up rings even when your phone is locked or the app is closed.</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
-	<key>NSBonjourServices</key>
-	<array>
-		<string>_alarmkit._tcp</string>
-	</array>
-	<key>NSLocalNetworkUsageDescription</key>
-	<string>This app needs access to the local network to discover and connect to alarm devices.</string>
 </dict>
 </plist>
