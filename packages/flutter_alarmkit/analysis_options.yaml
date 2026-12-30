@@ -5,4 +5,5 @@ analyzer:
   exclude:
     - build/**
     - ios/**
-include: package:very_good_analysis/analysis_options.yaml
+# The upstream include (very_good_analysis) is not a dependency of this app.
+include: package:flutter_lints/flutter.yaml

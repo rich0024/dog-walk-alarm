@@ -245,12 +245,19 @@ class AlarmController extends ChangeNotifier {
     await _sweep();
   }
 
-  /// Drop platform rings that belong to no armed or ringing alarm.
-  Future<void> _sweep() => platform.sweep({
+  /// Drop platform rings that belong to no armed or ringing alarm. Only a
+  /// tidy-up: if it fails, the app must still open and the walk still count.
+  Future<void> _sweep() async {
+    try {
+      await platform.sweep({
         for (final a in _alarms)
           if ((a.enabled && a.armedFor != null) || _session?.alarmId == a.id)
             a.id,
       });
+    } catch (e) {
+      debugPrint('[DogWalkAlarm] sweep failed: $e');
+    }
+  }
 
   /// Move [alarm] past a ring: next repeat day, or off if it was one-time.
   Future<void> _advance(AlarmConfig alarm, DateTime now) async {
