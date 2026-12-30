@@ -1,0 +1,29 @@
+// swift-tools-version: 5.9
+// The swift-tools-version declares the minimum version of Swift required to build this package.
+
+import PackageDescription
+
+let package = Package(
+    name: "flutter_alarmkit",
+    platforms: [
+        .iOS("13.0")
+    ],
+    products: [
+        // If the plugin name contains "_", replace with "-" for the library name.
+        .library(name: "flutter-alarmkit", targets: ["flutter_alarmkit"])
+    ],
+    dependencies: [],
+    targets: [
+        .target(
+            name: "flutter_alarmkit",
+            dependencies: [],
+            resources: [
+                // The plugin reads/writes the app's UserDefaults (a required-reason API) to
+                // persist per-alarm state for getAlarms(), so the privacy manifest is
+                // bundled with the plugin. For more information, see
+                // https://developer.apple.com/documentation/bundleresources/privacy_manifest_files
+                .process("PrivacyInfo.xcprivacy")
+            ]
+        )
+    ]
+)
