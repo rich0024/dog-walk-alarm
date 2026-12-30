@@ -1,4 +1,4 @@
-import 'package:audioplayers/audioplayers.dart';
+import 'package:flame_audio/flame_audio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,10 +10,12 @@ import 'game/breeds.dart';
 import 'services/alarm_controller.dart';
 import 'services/alarm_platform.dart';
 import 'services/alarm_store.dart';
+import 'services/ring_log.dart';
 import 'services/home_screen_widget.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  RingLog.add('app launched');
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 
@@ -24,6 +26,9 @@ Future<void> main() async {
       respectSilence: false,
       focus: AudioContextConfigFocus.mixWithOthers,
     ).build());
+    // The app may play audio in the background (a ringing alarm keeps
+    // sounding after the app is left), so walk music pauses with the app.
+    FlameAudio.bgm.initialize();
   }
 
   final controller = AlarmController(

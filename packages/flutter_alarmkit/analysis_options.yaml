@@ -1,0 +1,9 @@
+analyzer:
+  errors:
+    lines_longer_than_80_chars: ignore
+    sort_constructors_first: ignore
+  exclude:
+    - build/**
+    - ios/**
+# The upstream include (very_good_analysis) is not a dependency of this app.
+include: package:flutter_lints/flutter.yaml

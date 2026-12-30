@@ -217,10 +217,9 @@ packages:
   flutter_alarmkit:
     dependency: "direct main"
     description:
-      name: flutter_alarmkit
-      sha256: b63521fee22dbcc8815246f1ef77e6477eef086fe39fe995c4812ba4dd0d390f
-      url: "https://pub.dev"
-    source: hosted
+      path: "packages/flutter_alarmkit"
+      relative: true
+    source: path
     version: "0.5.0"
   flutter_fgbg:
     dependency: transitive

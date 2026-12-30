@@ -38,7 +38,10 @@ dependencies:
   flame: ^1.38.2
   flame_audio: ^2.12.2
   alarm: ^5.15.0
-  flutter_alarmkit: ^0.5.0
+  # Vendored copy of flutter_alarmkit 0.5.0 with a one-shot snooze button
+  # (see packages/flutter_alarmkit/CHANGELOG.md).
+  flutter_alarmkit:
+    path: packages/flutter_alarmkit
   shared_preferences: ^2.5.6
   permission_handler: ^13.1.1
   cupertino_ui: ^1.1.8

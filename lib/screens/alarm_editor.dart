@@ -17,6 +17,7 @@ Future<void> showAlarmEditor(
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     backgroundColor: Palette.navy,
     shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
@@ -42,6 +43,9 @@ class _AlarmEditorState extends State<_AlarmEditor> {
   late AlarmSound _sound;
   late String _walk;
   late WalkLength _length;
+  final _scroll = ScrollController();
+
+  static const _sides = EdgeInsets.symmetric(horizontal: 24);
 
   @override
   void initState() {
@@ -54,6 +58,12 @@ class _AlarmEditorState extends State<_AlarmEditor> {
     _sound = a?.sound ?? AlarmSound.gentle;
     _walk = a?.walk ?? 'pineLake';
     _length = WalkLength.byName(a?.walkLength);
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
   }
 
   bool get _ringingNow =>
@@ -96,137 +106,165 @@ class _AlarmEditorState extends State<_AlarmEditor> {
     final now = DateTime.now();
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
+        // The sides are padded per section, so the scrollbar can sit in the
+        // margin instead of over the options.
+        padding: const EdgeInsets.symmetric(vertical: 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(children: [
-              Expanded(
-                child: Text(widget.alarm == null ? 'New alarm' : 'Edit alarm',
-                    style: nunito(24, 800)),
-              ),
-              if (widget.alarm != null && !_ringingNow)
-                IconButton(
-                  tooltip: 'Delete alarm',
-                  onPressed: _delete,
-                  icon: Image.asset('assets/images/ui/icons/icon_trash.png',
-                      width: 26, color: Palette.cream),
+            Padding(
+              padding: _sides,
+              child: Row(children: [
+                Expanded(
+                  child: Text(widget.alarm == null ? 'New alarm' : 'Edit alarm',
+                      style: nunito(24, 800)),
                 ),
-            ]),
-            SizedBox(
-              height: 180,
-              child: CupertinoTheme(
-                data: CupertinoThemeData(
-                  brightness: Brightness.dark,
-                  textTheme: CupertinoTextThemeData(
-                    dateTimePickerTextStyle: nunito(26, 700),
+                if (widget.alarm != null && !_ringingNow)
+                  IconButton(
+                    tooltip: 'Delete alarm',
+                    onPressed: _delete,
+                    icon: Image.asset('assets/images/ui/icons/icon_trash.png',
+                        width: 26, color: Palette.cream),
                   ),
-                ),
-                child: CupertinoDatePicker(
-                  mode: CupertinoDatePickerMode.time,
-                  initialDateTime:
-                      DateTime(now.year, now.month, now.day, _hour, _minute),
-                  onDateTimeChanged: (t) => setState(() {
-                    _hour = t.hour;
-                    _minute = t.minute;
-                  }),
+              ]),
+            ),
+            Padding(
+              padding: _sides,
+              child: SizedBox(
+                height: 180,
+                child: CupertinoTheme(
+                  data: CupertinoThemeData(
+                    brightness: Brightness.dark,
+                    textTheme: CupertinoTextThemeData(
+                      dateTimePickerTextStyle: nunito(26, 700),
+                    ),
+                  ),
+                  child: CupertinoDatePicker(
+                    mode: CupertinoDatePickerMode.time,
+                    initialDateTime:
+                        DateTime(now.year, now.month, now.day, _hour, _minute),
+                    onDateTimeChanged: (t) => setState(() {
+                      _hour = t.hour;
+                      _minute = t.minute;
+                    }),
+                  ),
                 ),
               ),
             ),
             const SizedBox(height: 12),
-            Text('Repeat', style: nunito(15, 700, color: Palette.muted)),
-            const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                for (var d = 1; d <= 7; d++)
-                  _DayChip(
-                    label: dayLetter(d),
-                    selected: _days.contains(d),
-                    onTap: () => setState(() =>
-                        _days.contains(d) ? _days.remove(d) : _days.add(d)),
+            // The title, time and Save stay put; the options scroll between
+            // them when the phone is too short to show everything.
+            Flexible(
+              child: Scrollbar(
+                controller: _scroll,
+                thumbVisibility: true,
+                child: SingleChildScrollView(
+                  controller: _scroll,
+                  padding: _sides,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text('Repeat', style: nunito(15, 700, color: Palette.muted)),
+                      const SizedBox(height: 8),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          for (var d = 1; d <= 7; d++)
+                            _DayChip(
+                              label: dayLetter(d),
+                              selected: _days.contains(d),
+                              onTap: () => setState(() =>
+                                  _days.contains(d) ? _days.remove(d) : _days.add(d)),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      Text('Snooze length: $_snooze min  (2 snoozes)',
+                          style: nunito(15, 700, color: Palette.muted)),
+                      Slider(
+                        value: _snooze.toDouble(),
+                        min: minSnoozeMinutes.toDouble(),
+                        max: maxSnoozeMinutes.toDouble(),
+                        divisions: maxSnoozeMinutes - minSnoozeMinutes,
+                        label: '$_snooze min',
+                        onChanged: (v) => setState(() => _snooze = v.round()),
+                      ),
+                      Text('Sound', style: nunito(15, 700, color: Palette.muted)),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final s in AlarmSound.values)
+                            ChoiceChip(
+                              label: Text(s.label),
+                              selected: _sound == s,
+                              onSelected: (_) => setState(() => _sound = s),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      Text('Walk length (${_length.metres.toInt()} m to stop the alarm)',
+                          style: nunito(15, 700, color: Palette.muted)),
+                      const SizedBox(height: 8),
+                      SegmentedButton<WalkLength>(
+                        showSelectedIcon: false,
+                        segments: [
+                          for (final l in WalkLength.values)
+                            ButtonSegment(
+                                value: l, label: Text('${l.label} ${l.metres.toInt()} m')),
+                        ],
+                        selected: {_length},
+                        onSelectionChanged: (v) => setState(() => _length = v.first),
+                      ),
+                      const SizedBox(height: 16),
+                      Text('Where to walk',
+                          style: nunito(15, 700, color: Palette.muted)),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final s in Scene.values)
+                            ChoiceChip(
+                              avatar: s.ready && !Wardrobe.canWalk(s)
+                                  ? const Icon(Icons.lock_rounded, size: 18)
+                                  : null,
+                              label: Text(!s.ready
+                                  ? '${s.label} (soon)'
+                                  : Wardrobe.canWalk(s)
+                                      ? s.label
+                                      : '${s.label} (needs ${s.needs!.label})'),
+                              selected: _walk == s.name,
+                              onSelected: s.ready && Wardrobe.canWalk(s)
+                                  ? (_) => setState(() => _walk = s.name)
+                                  : null,
+                            ),
+                          ChoiceChip(
+                            label: const Text('Random'),
+                            selected: _walk == Stage.random,
+                            onSelected: (_) => setState(() => _walk = Stage.random),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Text('Snooze length: $_snooze min  (2 snoozes)',
-                style: nunito(15, 700, color: Palette.muted)),
-            Slider(
-              value: _snooze.toDouble(),
-              min: minSnoozeMinutes.toDouble(),
-              max: maxSnoozeMinutes.toDouble(),
-              divisions: maxSnoozeMinutes - minSnoozeMinutes,
-              label: '$_snooze min',
-              onChanged: (v) => setState(() => _snooze = v.round()),
-            ),
-            Text('Sound', style: nunito(15, 700, color: Palette.muted)),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final s in AlarmSound.values)
-                  ChoiceChip(
-                    label: Text(s.label),
-                    selected: _sound == s,
-                    onSelected: (_) => setState(() => _sound = s),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Text('Walk length (${_length.metres.toInt()} m to stop the alarm)',
-                style: nunito(15, 700, color: Palette.muted)),
-            const SizedBox(height: 8),
-            SegmentedButton<WalkLength>(
-              showSelectedIcon: false,
-              segments: [
-                for (final l in WalkLength.values)
-                  ButtonSegment(
-                      value: l, label: Text('${l.label} ${l.metres.toInt()} m')),
-              ],
-              selected: {_length},
-              onSelectionChanged: (v) => setState(() => _length = v.first),
-            ),
-            const SizedBox(height: 16),
-            Text('Where to walk',
-                style: nunito(15, 700, color: Palette.muted)),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final s in Scene.values)
-                  ChoiceChip(
-                    avatar: s.ready && !Wardrobe.canWalk(s)
-                        ? const Icon(Icons.lock_rounded, size: 18)
-                        : null,
-                    label: Text(!s.ready
-                        ? '${s.label} (soon)'
-                        : Wardrobe.canWalk(s)
-                            ? s.label
-                            : '${s.label} (needs ${s.needs!.label})'),
-                    selected: _walk == s.name,
-                    onSelected: s.ready && Wardrobe.canWalk(s)
-                        ? (_) => setState(() => _walk = s.name)
-                        : null,
-                  ),
-                ChoiceChip(
-                  label: const Text('Random'),
-                  selected: _walk == Stage.random,
-                  onSelected: (_) => setState(() => _walk = Stage.random),
                 ),
-              ],
-            ),
-            const SizedBox(height: 22),
-            FilledButton(
-              onPressed: _save,
-              style: FilledButton.styleFrom(
-                backgroundColor: Palette.orange,
-                foregroundColor: Palette.cream,
-                padding: const EdgeInsets.symmetric(vertical: 16),
               ),
-              child: Text('Save', style: nunito(19, 800)),
+            ),
+            const SizedBox(height: 14),
+            Padding(
+              padding: _sides,
+              child: FilledButton(
+                onPressed: _save,
+                style: FilledButton.styleFrom(
+                  backgroundColor: Palette.orange,
+                  foregroundColor: Palette.cream,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                ),
+                child: Text('Save', style: nunito(19, 800)),
+              ),
             ),
           ],
         ),

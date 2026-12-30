@@ -118,4 +118,24 @@ void main() {
     expect(c.phase, RingPhase.idle);
     expect(c.session, isNull);
   });
+
+  test('a failed tidy-up blocks neither opening the app nor the win', () async {
+    final c = AlarmController(
+      store: MemoryAlarmStore(),
+      platform: _NoSweep(),
+      clock: () => now,
+    );
+    await c.load();
+    await c.addAlarm(hour: 6, minute: 30);
+    now = DateTime(2026, 12, 17, 6, 30, 1);
+    await c.refresh();
+    await c.completeWalk();
+    expect(c.phase, RingPhase.idle);
+    expect(c.alarms.single.enabled, isFalse);
+  });
+}
+
+class _NoSweep extends PreviewAlarmPlatform {
+  @override
+  Future<void> sweep(Set<int> keep) async => throw StateError('refused');
 }

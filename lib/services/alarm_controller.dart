@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/alarm_config.dart';
 import 'alarm_platform.dart';
+import 'ring_log.dart';
 import 'alarm_store.dart';
 
 enum RingPhase { idle, ringing, snoozed }
@@ -78,6 +79,7 @@ class AlarmController extends ChangeNotifier {
     _session = await store.loadSession();
     _platformSub = platform.changes.listen((_) => refresh());
     await refresh();
+    await _serial(_sweep);
   }
 
   @override
@@ -98,6 +100,15 @@ class AlarmController extends ChangeNotifier {
             _byId(s.alarmId) == null)) {
       await _finishSession(s.alarmId);
       changed = true;
+    } else if (s != null) {
+      // Snoozes taken on the iOS lock screen count against the two allowed.
+      final outside = platform.snoozesTakenOutside(s.alarmId, now)
+          .clamp(0, maxSnoozes);
+      if (outside > s.snoozesUsed) {
+        _session = s.copyWith(snoozesUsed: outside);
+        await store.saveSession(_session);
+        changed = true;
+      }
     }
 
     for (final a in [..._alarms]) {
@@ -109,6 +120,7 @@ class AlarmController extends ChangeNotifier {
       } else if (!t.isAfter(now)) {
         if (_session == null && now.difference(t) <= staleAfter) {
           _session = RingSession(alarmId: a.id, firstRangAt: t, ringAt: t);
+          RingLog.add('ring started (alarm ${a.id})');
           await store.saveSession(_session);
           changed = true;
         } else if (_session?.alarmId != a.id) {
@@ -188,8 +200,9 @@ class AlarmController extends ChangeNotifier {
     if (s == null || alarm == null || !canSnooze) return;
     final at = _now().add(Duration(minutes: alarm.snoozeMinutes));
     _session = s.copyWith(ringAt: at, snoozesUsed: s.snoozesUsed + 1);
+    RingLog.add('snooze ${s.snoozesUsed + 1} until $at');
     await platform.disarm(alarm.id);
-    await platform.arm(alarm, at);
+    await platform.arm(alarm, at, snoozesLeft: _session!.snoozesLeft);
     _replace(alarm.copyWith(armedFor: () => at));
     await store.saveSession(_session);
     await _saveAndNotify();
@@ -208,6 +221,7 @@ class AlarmController extends ChangeNotifier {
   Future<void> completeWalk() => _serial(() async {
     final s = _session;
     if (s == null) return;
+    RingLog.add('walk won (alarm ${s.alarmId})');
     await _finishSession(s.alarmId);
     await _saveAndNotify();
   });
@@ -220,11 +234,29 @@ class AlarmController extends ChangeNotifier {
   }
 
   Future<void> _finishSession(int alarmId) async {
+    // The platform forgets the ring before cancelling it, so the ringing
+    // screen can't hand it back to the app meanwhile. The session goes last,
+    // so a kill mid-way restarts nothing that was already moved on.
     await platform.disarm(alarmId);
     final alarm = _byId(alarmId);
     if (alarm != null) await _advance(alarm, _now());
     _session = null;
     await store.saveSession(null);
+    await _sweep();
+  }
+
+  /// Drop platform rings that belong to no armed or ringing alarm. Only a
+  /// tidy-up: if it fails, the app must still open and the walk still count.
+  Future<void> _sweep() async {
+    try {
+      await platform.sweep({
+        for (final a in _alarms)
+          if ((a.enabled && a.armedFor != null) || _session?.alarmId == a.id)
+            a.id,
+      });
+    } catch (e) {
+      debugPrint('[DogWalkAlarm] sweep failed: $e');
+    }
   }
 
   /// Move [alarm] past a ring: next repeat day, or off if it was one-time.
