@@ -98,6 +98,15 @@ class AlarmController extends ChangeNotifier {
             _byId(s.alarmId) == null)) {
       await _finishSession(s.alarmId);
       changed = true;
+    } else if (s != null) {
+      // Snoozes taken on the iOS lock screen count against the two allowed.
+      final outside = platform.snoozesTakenOutside(s.alarmId, now)
+          .clamp(0, maxSnoozes);
+      if (outside > s.snoozesUsed) {
+        _session = s.copyWith(snoozesUsed: outside);
+        await store.saveSession(_session);
+        changed = true;
+      }
     }
 
     for (final a in [..._alarms]) {
@@ -189,7 +198,7 @@ class AlarmController extends ChangeNotifier {
     final at = _now().add(Duration(minutes: alarm.snoozeMinutes));
     _session = s.copyWith(ringAt: at, snoozesUsed: s.snoozesUsed + 1);
     await platform.disarm(alarm.id);
-    await platform.arm(alarm, at);
+    await platform.arm(alarm, at, snoozesLeft: _session!.snoozesLeft);
     _replace(alarm.copyWith(armedFor: () => at));
     await store.saveSession(_session);
     await _saveAndNotify();

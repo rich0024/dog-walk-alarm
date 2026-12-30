@@ -24,7 +24,13 @@ abstract interface class AlarmPlatform {
   Future<bool> requestPermissions();
 
   /// Ring [alarm] at [at], replacing anything already armed for it.
-  Future<void> arm(AlarmConfig alarm, DateTime at);
+  /// [snoozesLeft] is how many snoozes the ring still allows, for platforms
+  /// whose own alarm screen offers them (iOS).
+  Future<void> arm(AlarmConfig alarm, DateTime at, {int snoozesLeft});
+
+  /// Snoozes taken outside the app (iOS lock screen) for [alarmId]'s ring
+  /// that started at [firstRangAt], as of [now].
+  int snoozesTakenOutside(int alarmId, DateTime now);
 
   /// Cancel [alarmId] and stop it if it is ringing now.
   Future<void> disarm(int alarmId);
@@ -32,6 +38,10 @@ abstract interface class AlarmPlatform {
   /// The app is on screen showing the ringing alarm. On iOS this stops the
   /// system alert, and the app plays the tone itself.
   Future<void> handOverToApp(int alarmId);
+
+  /// The app stopped showing the ringing alarm (closed, left, or a different
+  /// screen). On iOS the guard alarm is left to ring.
+  Future<void> appLeft();
 
   /// Whether the app should play the alarm tone itself while it is open.
   bool get appPlaysTone;
@@ -66,7 +76,8 @@ class AndroidAlarmPlatform implements AlarmPlatform {
   }
 
   @override
-  Future<void> arm(AlarmConfig alarm, DateTime at) async {
+  Future<void> arm(AlarmConfig alarm, DateTime at,
+      {int snoozesLeft = maxSnoozes}) async {
     await android_alarm.Alarm.set(
       alarmSettings: android_alarm.AlarmSettings(
         id: alarm.id,
@@ -94,10 +105,16 @@ class AndroidAlarmPlatform implements AlarmPlatform {
   }
 
   @override
+  int snoozesTakenOutside(int alarmId, DateTime now) => 0;
+
+  @override
   Future<void> disarm(int alarmId) => android_alarm.Alarm.stop(alarmId);
 
   @override
   Future<void> handOverToApp(int alarmId) async {}
+
+  @override
+  Future<void> appLeft() async {}
 
   @override
   bool get appPlaysTone => false;
@@ -107,85 +124,216 @@ class AndroidAlarmPlatform implements AlarmPlatform {
 }
 
 /// iOS 26+: AlarmKit, which rings through Do Not Disturb and when the app
-/// was closed. AlarmKit always offers a system Stop button, so each alarm is
-/// armed with a chain of follow-up alarms ([followUps] of them, every
-/// [followUpGap]). Stopping one on the lock screen only buys a short break;
-/// finishing the walk cancels the rest.
+/// was closed. AlarmKit's own alarm screen is drawn by iOS: a title, the app's
+/// tint and a Stop button, with no room for the dog. So each alarm is armed
+/// as a chain, and the chain is the snooze design:
+///
+/// * the first ring, then one ring per snooze left, each `snoozeMinutes`
+///   apart. Stopping one of these on the lock screen is a snooze, and the
+///   title says so;
+/// * then [followUps] rings every [followUpGap]: no snoozes left, only the
+///   walk (which cancels the rest) stops it for good.
+///
+/// While the app is open on the ringing screen it plays the tone itself and
+/// keeps a guard alarm [guardLead] ahead, renewed every [guardEvery]. If the
+/// app is swiped away or left mid-ring, the guard rings within seconds.
 class IosAlarmPlatform implements AlarmPlatform {
   IosAlarmPlatform([SharedPreferencesAsync? prefs])
       : _prefs = prefs ?? SharedPreferencesAsync();
 
   static const followUps = 15;
   static const followUpGap = Duration(minutes: 2);
-  static const _idsKey = 'alarmkit.ids.v1';
+  static const guardLead = Duration(seconds: 20);
+  static const guardEvery = Duration(seconds: 5);
+  static const _key = 'alarmkit.chains.v2';
+  static const _legacyKey = 'alarmkit.ids.v1';
 
   final SharedPreferencesAsync _prefs;
   final _kit = kit.FlutterAlarmkit();
 
-  /// App alarm id -> AlarmKit UUIDs armed for it.
-  Map<int, List<String>> _ids = {};
+  /// App alarm id -> the chain armed for it.
+  Map<int, _Chain> _chains = {};
+
+  Timer? _guardTimer;
+  int? _guardFor;
+  String? _guardId;
 
   @override
   Future<void> init() async {
-    final raw = await _prefs.getString(_idsKey);
+    final raw = await _prefs.getString(_key);
     if (raw != null) {
       final map = jsonDecode(raw) as Map<String, dynamic>;
-      _ids = {
+      _chains = {
         for (final e in map.entries)
-          int.parse(e.key): (e.value as List).cast<String>(),
+          int.parse(e.key): _Chain.fromJson(e.value as Map<String, dynamic>),
       };
+    }
+    // Chains armed by the previous version keep ringing as they were; keep
+    // their ids so they are cancelled when the alarm is next armed or walked.
+    final legacy = await _prefs.getString(_legacyKey);
+    if (legacy != null) {
+      final map = jsonDecode(legacy) as Map<String, dynamic>;
+      for (final e in map.entries) {
+        _chains.putIfAbsent(
+          int.parse(e.key),
+          () => _Chain(
+            ids: (e.value as List).cast<String>(),
+            times: const [],
+            snoozeRings: 0,
+            snoozesBefore: 0,
+            sound: '',
+          ),
+        );
+      }
+      await _save();
+      await _prefs.remove(_legacyKey);
     }
   }
 
-  Future<void> _saveIds() => _prefs.setString(
-      _idsKey, jsonEncode({for (final e in _ids.entries) '${e.key}': e.value}));
+  Future<void> _save() => _prefs.setString(_key,
+      jsonEncode({for (final e in _chains.entries) '${e.key}': e.value.toJson()}));
 
   @override
   Future<bool> requestPermissions() => _kit.requestAuthorization();
 
   @override
-  Future<void> arm(AlarmConfig alarm, DateTime at) async {
+  Future<void> arm(AlarmConfig alarm, DateTime at,
+      {int snoozesLeft = maxSnoozes}) async {
     await _cancel(alarm.id);
+    final dog = Breed.called();
+    final snooze = Duration(minutes: alarm.snoozeMinutes);
+    final rings = <(DateTime, String)>[];
+    var when = at;
+    for (var left = snoozesLeft; left > 0; left--) {
+      rings.add((
+        when,
+        'Walk $dog! Stop = snooze ${alarm.snoozeMinutes} min '
+            '($left left)',
+      ));
+      when = when.add(snooze);
+    }
+    rings.add((when, 'Walk $dog! No snoozes left'));
+    for (var i = 1; i <= followUps; i++) {
+      rings.add((
+        when.add(followUpGap * i),
+        'Still time to walk $dog! Open the app',
+      ));
+    }
     final ids = <String>[];
-    for (var i = 0; i <= followUps; i++) {
-      final when = at.add(followUpGap * i);
+    final times = <DateTime>[];
+    for (final (t, label) in rings) {
       ids.add(await _kit.scheduleOneShotAlarm(
-        timestamp: when.millisecondsSinceEpoch.toDouble(),
-        label: i == 0 ? 'Time for a walk!' : 'Still time for a walk!',
+        timestamp: t.millisecondsSinceEpoch.toDouble(),
+        label: label,
         tintColor: '#D9824F',
         soundPath: alarm.sound.iosAsset,
       ));
+      times.add(t);
     }
-    _ids[alarm.id] = ids;
-    await _saveIds();
+    _chains[alarm.id] = _Chain(
+      ids: ids,
+      times: times,
+      snoozeRings: snoozesLeft,
+      snoozesBefore: maxSnoozes - snoozesLeft,
+      sound: alarm.sound.iosAsset,
+    );
+    await _save();
+  }
+
+  @override
+  int snoozesTakenOutside(int alarmId, DateTime now) {
+    final c = _chains[alarmId];
+    if (c == null) return 0;
+    // Ring k (k >= 1) of the snooze part only happens after k stops.
+    var taken = 0;
+    for (var k = 1; k <= c.snoozeRings && k < c.times.length; k++) {
+      if (!c.times[k].isAfter(now)) taken = k;
+    }
+    return c.snoozesBefore + taken;
+  }
+
+  Future<void> _kill(String id) async {
+    try {
+      await _kit.stopAlarm(alarmId: id);
+    } catch (_) {}
+    try {
+      await _kit.cancelAlarm(alarmId: id);
+    } catch (_) {
+      // Already gone; nothing to cancel.
+    }
   }
 
   Future<void> _cancel(int alarmId) async {
-    final ids = _ids.remove(alarmId) ?? const [];
-    for (final id in ids) {
-      try {
-        await _kit.stopAlarm(alarmId: id);
-        await _kit.cancelAlarm(alarmId: id);
-      } catch (_) {
-        // Already gone; nothing to cancel.
-      }
+    final c = _chains.remove(alarmId);
+    for (final id in c?.ids ?? const <String>[]) {
+      await _kill(id);
     }
   }
 
   @override
   Future<void> disarm(int alarmId) async {
+    if (_guardFor == alarmId) await _stopGuard();
     await _cancel(alarmId);
-    await _saveIds();
+    await _save();
   }
 
   @override
   Future<void> handOverToApp(int alarmId) async {
-    final mine = _ids[alarmId]?.toSet() ?? const <String>{};
+    final mine = {...?_chains[alarmId]?.ids, ?_guardId};
     for (final a in await _kit.getAlarms()) {
       if (mine.contains(a.id) && a.state == kit.AlarmState.alerting) {
         await _kit.stopAlarm(alarmId: a.id);
       }
     }
+    if (_guardFor != alarmId) {
+      await _stopGuard();
+      _guardFor = alarmId;
+      await _renewGuard();
+      _guardTimer = Timer.periodic(guardEvery, (_) => _renewGuard());
+    }
+  }
+
+  @override
+  Future<void> appLeft() async {
+    // Stop pushing the guard forward so it rings, but keep it armed.
+    _guardTimer?.cancel();
+    _guardTimer = null;
+    _guardFor = null;
+  }
+
+  bool _renewing = false;
+
+  Future<void> _renewGuard() async {
+    final alarmId = _guardFor;
+    if (alarmId == null || _renewing) return;
+    _renewing = true;
+    try {
+      final old = _guardId;
+      _guardId = await _kit.scheduleOneShotAlarm(
+        timestamp:
+            DateTime.now().add(guardLead).millisecondsSinceEpoch.toDouble(),
+        label: 'Back to the walk, ${Breed.called()} is waiting!',
+        tintColor: '#D9824F',
+        soundPath: switch (_chains[alarmId]?.sound) {
+          final String p when p.isNotEmpty => p,
+          _ => null,
+        },
+      );
+      if (old != null) await _kill(old);
+    } catch (_) {
+      // Not authorized or AlarmKit refused; the chain still rings.
+    } finally {
+      _renewing = false;
+    }
+  }
+
+  Future<void> _stopGuard() async {
+    _guardTimer?.cancel();
+    _guardTimer = null;
+    _guardFor = null;
+    final id = _guardId;
+    _guardId = null;
+    if (id != null) await _kill(id);
   }
 
   @override
@@ -193,6 +341,45 @@ class IosAlarmPlatform implements AlarmPlatform {
 
   @override
   Stream<void> get changes => _kit.alarmUpdates().map((_) {});
+}
+
+class _Chain {
+  _Chain({
+    required this.ids,
+    required this.times,
+    required this.snoozeRings,
+    required this.snoozesBefore,
+    required this.sound,
+  });
+
+  final List<String> ids;
+  final List<DateTime> times;
+
+  /// How many of the first rings may be stopped as a snooze.
+  final int snoozeRings;
+
+  /// Snoozes already used in the app before this chain was armed.
+  final int snoozesBefore;
+  final String sound;
+
+  Map<String, dynamic> toJson() => {
+        'ids': ids,
+        'times': [for (final t in times) t.millisecondsSinceEpoch],
+        'snoozeRings': snoozeRings,
+        'snoozesBefore': snoozesBefore,
+        'sound': sound,
+      };
+
+  factory _Chain.fromJson(Map<String, dynamic> j) => _Chain(
+        ids: (j['ids'] as List).cast<String>(),
+        times: [
+          for (final t in (j['times'] as List).cast<int>())
+            DateTime.fromMillisecondsSinceEpoch(t),
+        ],
+        snoozeRings: j['snoozeRings'] as int,
+        snoozesBefore: j['snoozesBefore'] as int,
+        sound: j['sound'] as String,
+      );
 }
 
 /// Browser preview and tests: nothing rings outside the app.
@@ -207,13 +394,21 @@ class PreviewAlarmPlatform implements AlarmPlatform {
   Future<bool> requestPermissions() async => true;
 
   @override
-  Future<void> arm(AlarmConfig alarm, DateTime at) async => armed[alarm.id] = at;
+  Future<void> arm(AlarmConfig alarm, DateTime at,
+          {int snoozesLeft = maxSnoozes}) async =>
+      armed[alarm.id] = at;
+
+  @override
+  int snoozesTakenOutside(int alarmId, DateTime now) => 0;
 
   @override
   Future<void> disarm(int alarmId) async => armed.remove(alarmId);
 
   @override
   Future<void> handOverToApp(int alarmId) async {}
+
+  @override
+  Future<void> appLeft() async {}
 
   @override
   bool get appPlaysTone => true;

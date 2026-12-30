@@ -76,6 +76,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       if (c.platform.appPlaysTone) _tone.play(alarm.sound);
     } else {
       _tone.stop();
+      c.platform.appLeft();
     }
   }
 
