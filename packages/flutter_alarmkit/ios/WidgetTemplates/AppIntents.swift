@@ -107,3 +107,29 @@ public struct ResumeIntent: LiveActivityIntent {
         self.alarmID = ""
     }
 }
+
+/// Dog Walk Alarm: the alert's "Wake up" button. Stops the system alert and
+/// opens the app on its own ringing screen (dog, Snooze, walk).
+@available(iOS 26.0, *)
+@available(macCatalyst, unavailable)
+public struct OpenAppIntent: LiveActivityIntent {
+    public func perform() throws -> some IntentResult {
+        try? AlarmManager.shared.stop(id: parseAlarmUUID(alarmID))
+        return .result()
+    }
+
+    public static var title: LocalizedStringResource = "Open app"
+    public static var description = IntentDescription("Open the app on the ringing alarm")
+    public static var openAppWhenRun = true
+
+    @Parameter(title: "alarmID")
+    public var alarmID: String
+
+    public init(alarmID: String) {
+        self.alarmID = alarmID
+    }
+
+    public init() {
+        self.alarmID = ""
+    }
+}

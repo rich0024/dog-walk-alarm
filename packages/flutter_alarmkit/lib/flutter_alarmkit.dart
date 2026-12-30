@@ -4,6 +4,7 @@ import 'package:flutter_alarmkit/flutter_alarmkit_method_channel.dart';
 import 'package:flutter_alarmkit/flutter_alarmkit_platform_interface.dart';
 import 'package:flutter_alarmkit/src/alarm.dart';
 import 'package:flutter_alarmkit/src/alarm_authorization_state.dart';
+import 'package:flutter_alarmkit/src/alarm_button_config.dart';
 import 'package:flutter_alarmkit/src/alarm_metadata.dart';
 import 'package:flutter_alarmkit/src/alarm_ui_config.dart';
 import 'package:flutter_alarmkit/src/alarm_update_event.dart';
@@ -134,6 +135,8 @@ class FlutterAlarmkit {
     String? soundPath,
     AlarmUIConfig? uiConfig,
     AlarmMetadata? metadata,
+    AlarmButtonConfig? openAppButton,
+    bool noPause = false,
     int? snoozeSeconds,
   }) {
     return FlutterAlarmkitPlatform.instance.scheduleOneShotAlarm(
@@ -143,6 +146,8 @@ class FlutterAlarmkit {
       soundPath: soundPath,
       uiConfig: uiConfig?.toMap(),
       metadata: (metadata == null || metadata.isEmpty) ? null : metadata.toMap(),
+      openAppButton: openAppButton?.toMap(),
+      noPause: noPause,
       snoozeSeconds: snoozeSeconds,
     );
   }
@@ -204,6 +209,8 @@ class FlutterAlarmkit {
     String? soundPath,
     AlarmUIConfig? uiConfig,
     AlarmMetadata? metadata,
+    AlarmButtonConfig? openAppButton,
+    bool noPause = false,
   }) {
     return FlutterAlarmkitPlatform.instance.setCountdownAlarm(
       countdownDurationInSeconds: countdownDurationInSeconds,
@@ -213,6 +220,8 @@ class FlutterAlarmkit {
       soundPath: soundPath,
       uiConfig: uiConfig?.toMap(),
       metadata: (metadata == null || metadata.isEmpty) ? null : metadata.toMap(),
+      openAppButton: openAppButton?.toMap(),
+      noPause: noPause,
     );
   }
 

@@ -245,6 +245,17 @@ public class AlarmkitPluginImpl: NSObject, FlutterPlugin {
   private static let defaultCountdownStopButton = ButtonConfig(
     text: "Done", textColor: .white, systemImageName: "stop.circle", tintColor: .red
   )
+  /// Dog Walk Alarm: `openAppButton` ({text, icon, textColor}) puts a
+  /// secondary button on the alert that runs OpenAppIntent.
+  private func parseOpenAppButton(from args: [String: Any]) -> AlarmButton? {
+    guard let dict = args["openAppButton"] as? [String: Any] else { return nil }
+    return parseButtonConfig(from: dict, defaults: AlarmkitPluginImpl.defaultOpenAppButton)
+      .toAlarmButton()
+  }
+
+  private static let defaultOpenAppButton = ButtonConfig(
+    text: "Open", textColor: .white, systemImageName: "arrow.up.forward.app", tintColor: .blue
+  )
   private static let defaultSnoozeButton = ButtonConfig(
     text: "Snooze", textColor: .white, systemImageName: "zzz", tintColor: .blue
   )
@@ -642,12 +653,17 @@ public class AlarmkitPluginImpl: NSObject, FlutterPlugin {
       from: uiConfigDict?["repeatButton"] as? [String: Any],
       defaults: AlarmkitPluginImpl.defaultSnoozeButton
     )
-    let alertContent = makeAlert(
-      title: label,
-      stop: stopConfig,
-      secondaryButton: snoozes ? snoozeConfig.toAlarmButton() : nil,
-      secondaryButtonBehavior: snoozes ? .countdown : nil
-    )
+    let openApp = parseOpenAppButton(from: args)
+    let alertContent = openApp != nil
+      ? makeAlert(
+          title: label, stop: stopConfig,
+          secondaryButton: openApp, secondaryButtonBehavior: .custom)
+      : makeAlert(
+          title: label,
+          stop: stopConfig,
+          secondaryButton: snoozes ? snoozeConfig.toAlarmButton() : nil,
+          secondaryButtonBehavior: snoozes ? .countdown : nil
+        )
     let presentation = snoozes
       ? AlarmPresentation(
           alert: alertContent,
@@ -668,11 +684,12 @@ public class AlarmkitPluginImpl: NSObject, FlutterPlugin {
 
     let soundPath = parseSoundPath(from: args)
     let alarmConfiguration = AlarmManager.AlarmConfiguration<NeverMetadata>(
-      countdownDuration: snoozes
+      countdownDuration: snoozes && openApp == nil
         ? Alarm.CountdownDuration(preAlert: nil, postAlert: TimeInterval(snoozeSeconds))
         : nil,
       schedule: .fixed(date),
       attributes: attributes,
+      secondaryIntent: openApp != nil ? OpenAppIntent(alarmID: id.uuidString) : nil,
       sound: resolveSoundAsset(soundPath)
     )
 
@@ -777,16 +794,23 @@ public class AlarmkitPluginImpl: NSObject, FlutterPlugin {
     let countdownTitle = uiConfigDict?["countdownTitle"] as? String ?? label
     let pausedTitle = uiConfigDict?["pausedTitle"] as? String ?? label
 
+    let id = UUID()
+    let openApp = parseOpenAppButton(from: args)
+    let noPause = (args["noPause"] as? Bool) ?? false
     let presentation = AlarmPresentation(
-      alert: makeAlert(
-        title: label,
-        stop: stopConfig,
-        secondaryButton: repeats ? repeatConfig.toAlarmButton() : nil,
-        secondaryButtonBehavior: repeats ? .countdown : nil
-      ),
+      alert: openApp != nil
+        ? makeAlert(
+            title: label, stop: stopConfig,
+            secondaryButton: openApp, secondaryButtonBehavior: .custom)
+        : makeAlert(
+            title: label,
+            stop: stopConfig,
+            secondaryButton: repeats ? repeatConfig.toAlarmButton() : nil,
+            secondaryButtonBehavior: repeats ? .countdown : nil
+          ),
       countdown: AlarmPresentation.Countdown(
         title: LocalizedStringResource(stringLiteral: countdownTitle),
-        pauseButton: pauseConfig.toAlarmButton()
+        pauseButton: noPause ? nil : pauseConfig.toAlarmButton()
       ),
       paused: AlarmPresentation.Paused(
         title: LocalizedStringResource(stringLiteral: pausedTitle),
@@ -811,10 +835,10 @@ public class AlarmkitPluginImpl: NSObject, FlutterPlugin {
       .AlarmConfiguration<NeverMetadata>(
         countdownDuration: countdownDuration,
         attributes: attributes,
+        secondaryIntent: openApp != nil ? OpenAppIntent(alarmID: id.uuidString) : nil,
         sound: resolveSoundAsset(soundPath),
       )
 
-    let id = UUID()
     storeAlarmMeta(
       alarmId: id.uuidString,
       label: label,

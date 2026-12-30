@@ -65,6 +65,8 @@ class MethodChannelFlutterAlarmkit extends FlutterAlarmkitPlatform {
     String? soundPath,
     Map<String, dynamic>? uiConfig,
     Map<String, dynamic>? metadata,
+    Map<String, dynamic>? openAppButton,
+    bool noPause = false,
     int? snoozeSeconds,
   }) async {
     try {
@@ -75,6 +77,8 @@ class MethodChannelFlutterAlarmkit extends FlutterAlarmkitPlatform {
         if (soundPath != null) 'soundPath': soundPath,
         if (uiConfig != null) 'uiConfig': uiConfig,
         if (metadata != null) 'metadata': metadata,
+        if (openAppButton != null) 'openAppButton': openAppButton,
+        if (noPause) 'noPause': true,
         if (snoozeSeconds != null && snoozeSeconds > 0)
           'snoozeSeconds': snoozeSeconds,
       };
@@ -110,6 +114,8 @@ class MethodChannelFlutterAlarmkit extends FlutterAlarmkitPlatform {
     String? soundPath,
     Map<String, dynamic>? uiConfig,
     Map<String, dynamic>? metadata,
+    Map<String, dynamic>? openAppButton,
+    bool noPause = false,
   }) async {
     try {
       final args = {
@@ -120,6 +126,8 @@ class MethodChannelFlutterAlarmkit extends FlutterAlarmkitPlatform {
         if (soundPath != null) 'soundPath': soundPath,
         if (uiConfig != null) 'uiConfig': uiConfig,
         if (metadata != null) 'metadata': metadata,
+        if (openAppButton != null) 'openAppButton': openAppButton,
+        if (noPause) 'noPause': true,
       };
 
       final alarmId = await methodChannel.invokeMethod<String>(

@@ -51,6 +51,8 @@ abstract class FlutterAlarmkitPlatform extends PlatformInterface {
     String? soundPath,
     Map<String, dynamic>? uiConfig,
     Map<String, dynamic>? metadata,
+    Map<String, dynamic>? openAppButton,
+    bool noPause = false,
     int? snoozeSeconds,
   }) {
     throw UnimplementedError(
@@ -66,6 +68,8 @@ abstract class FlutterAlarmkitPlatform extends PlatformInterface {
     String? soundPath,
     Map<String, dynamic>? uiConfig,
     Map<String, dynamic>? metadata,
+    Map<String, dynamic>? openAppButton,
+    bool noPause = false,
   }) {
     throw UnimplementedError('setCountdownAlarm() has not been implemented.');
   }
