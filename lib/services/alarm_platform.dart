@@ -195,11 +195,23 @@ class IosAlarmPlatform implements AlarmPlatform {
   @override
   Future<bool> requestPermissions() => _kit.requestAuthorization();
 
+  // The app's sunset orange (AppColors.orange) fills the button; navy text
+  // reads better on it than white.
+  static const _tint = '#D9824F';
   static const _wakeUp = kit.AlarmButtonConfig(
-    text: 'Wake up',
+    text: "Let's go",
     icon: 'pawprint.fill',
-    textColor: '#FFFFFF',
+    textColor: '#24232A',
   );
+
+  /// Short titles: the alarm screen cuts off long ones.
+  static String _title({required bool again}) {
+    final name = Breed.dogName.value.trim();
+    if (name.isEmpty || name.length > 12) {
+      return again ? 'Still time for a walk!' : 'Time for a walk!';
+    }
+    return again ? '$name is still waiting!' : '$name is ready for a walk!';
+  }
 
   kit.AlarmMetadata get _dog => kit.AlarmMetadata(
         icon: 'asset:widget_dog_${Breed.current.value.name.toLowerCase()}',
@@ -210,7 +222,7 @@ class IosAlarmPlatform implements AlarmPlatform {
       _kit.scheduleOneShotAlarm(
         timestamp: t.millisecondsSinceEpoch.toDouble(),
         label: label,
-        tintColor: '#D9824F',
+        tintColor: _tint,
         soundPath: alarm.sound.iosAsset,
         metadata: _dog,
         openAppButton: _wakeUp,
@@ -220,7 +232,6 @@ class IosAlarmPlatform implements AlarmPlatform {
   Future<void> arm(AlarmConfig alarm, DateTime at,
       {int snoozesLeft = maxSnoozes}) async {
     await _cancel(alarm.id);
-    final dog = Breed.called();
     final ids = <String>[];
     final times = <DateTime>[];
     final untilRing = at.difference(DateTime.now());
@@ -229,8 +240,8 @@ class IosAlarmPlatform implements AlarmPlatform {
       ids.add(await _kit.setCountdownAlarm(
         countdownDurationInSeconds: untilRing.inSeconds.clamp(1, 1 << 30),
         repeatDurationInSeconds: 0,
-        label: 'Time to walk $dog!',
-        tintColor: '#D9824F',
+        label: _title(again: false),
+        tintColor: _tint,
         soundPath: alarm.sound.iosAsset,
         metadata: _dog,
         openAppButton: _wakeUp,
@@ -238,12 +249,12 @@ class IosAlarmPlatform implements AlarmPlatform {
         uiConfig: const kit.AlarmUIConfig(countdownTitle: 'Snoozing'),
       ));
     } else {
-      ids.add(await _ring(alarm, at, 'Time to walk $dog!'));
+      ids.add(await _ring(alarm, at, _title(again: false)));
     }
     times.add(at);
     for (var i = 1; i <= followUps; i++) {
       final t = at.add(followUpGap * i);
-      ids.add(await _ring(alarm, t, 'Still time to walk $dog!'));
+      ids.add(await _ring(alarm, t, _title(again: true)));
       times.add(t);
     }
     _chains[alarm.id] = _Chain(
@@ -320,8 +331,10 @@ class IosAlarmPlatform implements AlarmPlatform {
       _guardId = await _kit.scheduleOneShotAlarm(
         timestamp:
             DateTime.now().add(guardLead).millisecondsSinceEpoch.toDouble(),
-        label: 'Back to the walk, ${Breed.called()} is waiting!',
-        tintColor: '#D9824F',
+        label: _title(again: true),
+        tintColor: _tint,
+        metadata: _dog,
+        openAppButton: _wakeUp,
         soundPath: switch (_chains[alarmId]?.sound) {
           final String p when p.isNotEmpty => p,
           _ => null,
