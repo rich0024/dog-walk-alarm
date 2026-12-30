@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/alarm_config.dart';
 import 'alarm_platform.dart';
+import 'ring_log.dart';
 import 'alarm_store.dart';
 
 enum RingPhase { idle, ringing, snoozed }
@@ -119,6 +120,7 @@ class AlarmController extends ChangeNotifier {
       } else if (!t.isAfter(now)) {
         if (_session == null && now.difference(t) <= staleAfter) {
           _session = RingSession(alarmId: a.id, firstRangAt: t, ringAt: t);
+          RingLog.add('ring started (alarm ${a.id})');
           await store.saveSession(_session);
           changed = true;
         } else if (_session?.alarmId != a.id) {
@@ -198,6 +200,7 @@ class AlarmController extends ChangeNotifier {
     if (s == null || alarm == null || !canSnooze) return;
     final at = _now().add(Duration(minutes: alarm.snoozeMinutes));
     _session = s.copyWith(ringAt: at, snoozesUsed: s.snoozesUsed + 1);
+    RingLog.add('snooze ${s.snoozesUsed + 1} until $at');
     await platform.disarm(alarm.id);
     await platform.arm(alarm, at, snoozesLeft: _session!.snoozesLeft);
     _replace(alarm.copyWith(armedFor: () => at));
@@ -218,6 +221,7 @@ class AlarmController extends ChangeNotifier {
   Future<void> completeWalk() => _serial(() async {
     final s = _session;
     if (s == null) return;
+    RingLog.add('walk won (alarm ${s.alarmId})');
     await _finishSession(s.alarmId);
     await _saveAndNotify();
   });

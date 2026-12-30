@@ -14,6 +14,7 @@ import '../services/alarm_scope.dart';
 import '../theme.dart';
 import '../widgets/pill_button.dart';
 import '../widgets/stars.dart';
+import '../services/ring_log.dart';
 import 'format.dart';
 
 /// The landscape walk through one [stage]. With the alarm ringing
@@ -56,6 +57,7 @@ class _WalkScreenState extends State<WalkScreen> {
   @override
   void initState() {
     super.initState();
+    RingLog.add('walk screen opened');
     _open++;
     SystemChrome.setPreferredOrientations([
       DeviceOrientation.landscapeLeft,

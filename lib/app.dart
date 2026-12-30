@@ -8,6 +8,7 @@ import 'screens/snoozed_screen.dart';
 import 'services/alarm_controller.dart';
 import 'services/alarm_scope.dart';
 import 'services/alarm_tone.dart';
+import 'services/ring_log.dart';
 import 'theme.dart';
 
 class DogWalkApp extends StatelessWidget {
@@ -73,6 +74,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _foreground = state == AppLifecycleState.resumed;
+    RingLog.add('app ${state.name}');
     if (_foreground) _c.refresh();
     _syncTone();
   }

@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../game/breeds.dart';
 import '../game/stages.dart';
+import 'ring_log.dart';
 import '../models/alarm_config.dart';
 
 /// The part of alarm handling that differs per platform: making the phone
@@ -286,6 +287,7 @@ class IosAlarmPlatform implements AlarmPlatform {
         break;
       }
     }
+    RingLog.add('armed alarm ${alarm.id}: ${ids.length} rings from $at');
     _chains[alarm.id] = _Chain(
       ids: ids,
       times: times,
@@ -323,6 +325,7 @@ class IosAlarmPlatform implements AlarmPlatform {
     // Forget the chain first, before any await, so nothing can restart the
     // guard for it while the rings are being cancelled.
     final c = _chains.remove(alarmId);
+    RingLog.add('disarm alarm $alarmId: ${c?.ids.length ?? 0} rings');
     await _stopGuard();
     for (final id in c?.ids ?? const <String>[]) {
       await _kill(id);
@@ -344,7 +347,10 @@ class IosAlarmPlatform implements AlarmPlatform {
     }
     final known = {for (final c in _chains.values) ...c.ids, ?_guardId};
     for (final a in await _kit.getAlarms()) {
-      if (!known.contains(a.id)) await _kill(a.id);
+      if (!known.contains(a.id)) {
+        RingLog.add('swept stray ring ${a.id} (${a.state.name})');
+        await _kill(a.id);
+      }
     }
     await _save();
   }
@@ -359,6 +365,7 @@ class IosAlarmPlatform implements AlarmPlatform {
 
   Future<void> _handOver(int alarmId) async {
     if (!_chains.containsKey(alarmId)) return; // disarmed meanwhile
+    if (_guardFor != alarmId) RingLog.add('app took over alarm $alarmId');
     final mine = {...?_chains[alarmId]?.ids, ?_guardId};
     for (final a in await _kit.getAlarms()) {
       if (mine.contains(a.id) && a.state == kit.AlarmState.alerting) {
@@ -376,6 +383,7 @@ class IosAlarmPlatform implements AlarmPlatform {
         final mine = {...?_chains[id]?.ids, ?_guardId};
         for (final a in await _kit.getAlarms()) {
           if (mine.contains(a.id) && a.state == kit.AlarmState.alerting) {
+            RingLog.add('stopped iOS ring over our screen');
             await _kit.stopAlarm(alarmId: a.id);
           }
         }
@@ -429,6 +437,7 @@ class IosAlarmPlatform implements AlarmPlatform {
   }
 
   Future<void> _stopGuard() async {
+    if (_guardFor != null) RingLog.add('guard stopped');
     _guardGen++;
     _guardTimer?.cancel();
     _guardTimer = null;
@@ -444,7 +453,9 @@ class IosAlarmPlatform implements AlarmPlatform {
   bool get appPlaysTone => true;
 
   @override
-  Stream<void> get changes => _kit.alarmUpdates().map((_) {});
+  Stream<void> get changes => _kit.alarmUpdates().map((e) {
+        RingLog.add('iOS alarm update: $e');
+      });
 }
 
 class _Chain {
