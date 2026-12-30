@@ -15,6 +15,7 @@ import '../widgets/scene_background.dart';
 import 'alarm_editor.dart';
 import 'dog_picker_screen.dart';
 import 'format.dart';
+import 'privacy_screen.dart';
 import 'walks_screen.dart';
 
 class AlarmListScreen extends StatefulWidget {
@@ -128,7 +129,17 @@ class _AlarmListScreenState extends State<AlarmListScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 16),
+                // The App Store asks for the policy to be easy to find in the app.
+                Center(
+                  child: TextButton(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                          builder: (_) => const PrivacyScreen()),
+                    ),
+                    child: Text('Privacy policy',
+                        style: nunito(14, 700, color: Palette.cream)),
+                  ),
+                ),
               ],
             ),
           ),
