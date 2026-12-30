@@ -124,15 +124,17 @@ class AndroidAlarmPlatform implements AlarmPlatform {
 }
 
 /// iOS 26+: AlarmKit, which rings through Do Not Disturb and when the app
-/// was closed. AlarmKit's own alarm screen is drawn by iOS: a title, the app's
-/// tint and a Stop button, with no room for the dog. So each alarm is armed
-/// as a chain, and the chain is the snooze design:
+/// was closed. iOS draws the ringing screen itself (title, tint, buttons, no
+/// pictures), so the dog shows in the Live Activity while snoozed.
 ///
-/// * the first ring, then one ring per snooze left, each `snoozeMinutes`
-///   apart. Stopping one of these on the lock screen is a snooze, and the
-///   title says so;
-/// * then [followUps] rings every [followUpGap]: no snoozes left, only the
-///   walk (which cancels the rest) stops it for good.
+/// Each alarm is armed as a chain:
+///
+/// * the first ring has a Snooze button while snoozes are left. Snoozing
+///   counts down `snoozeMinutes` on the lock screen (with the dog) and rings
+///   again;
+/// * once the snoozes are used up, [followUps] rings every [followUpGap]
+///   follow whatever the lock screen does. Only the walk (which cancels the
+///   chain) stops them for good.
 ///
 /// While the app is open on the ringing screen it plays the tone itself and
 /// keeps a guard alarm [guardLead] ahead, renewed every [guardEvery]. If the
@@ -202,33 +204,40 @@ class IosAlarmPlatform implements AlarmPlatform {
     await _cancel(alarm.id);
     final dog = Breed.called();
     final snooze = Duration(minutes: alarm.snoozeMinutes);
-    final rings = <(DateTime, String)>[];
-    var when = at;
-    for (var left = snoozesLeft; left > 0; left--) {
-      rings.add((
-        when,
-        'Walk $dog! Stop = snooze ${alarm.snoozeMinutes} min '
-            '($left left)',
-      ));
-      when = when.add(snooze);
-    }
-    rings.add((when, 'Walk $dog! No snoozes left'));
-    for (var i = 1; i <= followUps; i++) {
-      rings.add((
-        when.add(followUpGap * i),
-        'Still time to walk $dog! Open the app',
-      ));
-    }
+    final picture = kit.AlarmMetadata(
+      icon: 'asset:widget_dog_${Breed.current.value.name.toLowerCase()}',
+      subtitle: '${Breed.called(capital: true)} is waiting for a walk',
+    );
     final ids = <String>[];
     final times = <DateTime>[];
-    for (final (t, label) in rings) {
+    Future<void> ring(DateTime t, String label, {int snoozeSeconds = 0}) async {
       ids.add(await _kit.scheduleOneShotAlarm(
         timestamp: t.millisecondsSinceEpoch.toDouble(),
         label: label,
         tintColor: '#D9824F',
         soundPath: alarm.sound.iosAsset,
+        metadata: picture,
+        snoozeSeconds: snoozeSeconds,
+        uiConfig: const kit.AlarmUIConfig(
+          repeatButton: kit.AlarmButtonConfig(text: 'Snooze', icon: 'zzz'),
+          countdownTitle: 'Snoozing',
+        ),
       ));
       times.add(t);
+    }
+
+    await ring(
+      at,
+      snoozesLeft > 0 ? 'Walk $dog! ($snoozesLeft snoozes left)' : 'Walk $dog!',
+      snoozeSeconds: snoozesLeft > 0 ? snooze.inSeconds : 0,
+    );
+    // Follow-ups start once every snooze would have run out, half a minute
+    // after the last snoozed ring so the two don't overlap.
+    final from = snoozesLeft > 0
+        ? at.add(snooze * snoozesLeft + const Duration(seconds: 30))
+        : at;
+    for (var i = snoozesLeft > 0 ? 0 : 1; i <= followUps; i++) {
+      await ring(from.add(followUpGap * i), 'No snoozes left. Walk $dog!');
     }
     _chains[alarm.id] = _Chain(
       ids: ids,
@@ -236,6 +245,7 @@ class IosAlarmPlatform implements AlarmPlatform {
       snoozeRings: snoozesLeft,
       snoozesBefore: maxSnoozes - snoozesLeft,
       sound: alarm.sound.iosAsset,
+      snoozeMinutes: alarm.snoozeMinutes,
     );
     await _save();
   }
@@ -243,13 +253,12 @@ class IosAlarmPlatform implements AlarmPlatform {
   @override
   int snoozesTakenOutside(int alarmId, DateTime now) {
     final c = _chains[alarmId];
-    if (c == null) return 0;
-    // Ring k (k >= 1) of the snooze part only happens after k stops.
-    var taken = 0;
-    for (var k = 1; k <= c.snoozeRings && k < c.times.length; k++) {
-      if (!c.times[k].isAfter(now)) taken = k;
-    }
-    return c.snoozesBefore + taken;
+    if (c == null || c.times.isEmpty || c.snoozeMinutes == 0) return 0;
+    // Each snooze on the lock screen lasts snoozeMinutes, so the time since
+    // the first ring says how many could have been used.
+    final passed = now.difference(c.times.first).inSeconds ~/
+        (c.snoozeMinutes * 60);
+    return c.snoozesBefore + passed.clamp(0, c.snoozeRings);
   }
 
   Future<void> _kill(String id) async {
@@ -350,17 +359,19 @@ class _Chain {
     required this.snoozeRings,
     required this.snoozesBefore,
     required this.sound,
+    this.snoozeMinutes = 0,
   });
 
   final List<String> ids;
   final List<DateTime> times;
 
-  /// How many of the first rings may be stopped as a snooze.
+  /// How many snoozes the first ring offers.
   final int snoozeRings;
 
   /// Snoozes already used in the app before this chain was armed.
   final int snoozesBefore;
   final String sound;
+  final int snoozeMinutes;
 
   Map<String, dynamic> toJson() => {
         'ids': ids,
@@ -368,6 +379,7 @@ class _Chain {
         'snoozeRings': snoozeRings,
         'snoozesBefore': snoozesBefore,
         'sound': sound,
+        'snoozeMinutes': snoozeMinutes,
       };
 
   factory _Chain.fromJson(Map<String, dynamic> j) => _Chain(
@@ -379,6 +391,7 @@ class _Chain {
         snoozeRings: j['snoozeRings'] as int,
         snoozesBefore: j['snoozesBefore'] as int,
         sound: j['sound'] as String,
+        snoozeMinutes: j['snoozeMinutes'] as int? ?? 0,
       );
 }
 
