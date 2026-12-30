@@ -123,6 +123,10 @@ class FlutterAlarmkit {
   /// - The timestamp is invalid
   /// - The alarm scheduling fails
   /// - The app is not authorized to schedule alarms
+  /// [snoozeSeconds], when above 0, adds a Snooze button to the alert
+  /// (label and icon from `uiConfig.repeatButton`, default "Snooze"). Tapping
+  /// it puts the alarm into a countdown of that length, shown in the Live
+  /// Activity with `uiConfig.countdownTitle`, after which it alerts again.
   Future<String> scheduleOneShotAlarm({
     required double timestamp,
     String? label,
@@ -130,6 +134,7 @@ class FlutterAlarmkit {
     String? soundPath,
     AlarmUIConfig? uiConfig,
     AlarmMetadata? metadata,
+    int? snoozeSeconds,
   }) {
     return FlutterAlarmkitPlatform.instance.scheduleOneShotAlarm(
       timestamp: timestamp,
@@ -138,6 +143,7 @@ class FlutterAlarmkit {
       soundPath: soundPath,
       uiConfig: uiConfig?.toMap(),
       metadata: (metadata == null || metadata.isEmpty) ? null : metadata.toMap(),
+      snoozeSeconds: snoozeSeconds,
     );
   }
 

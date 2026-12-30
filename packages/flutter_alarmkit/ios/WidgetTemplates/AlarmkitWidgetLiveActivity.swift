@@ -77,18 +77,34 @@ struct AlarmkitLiveActivity: Widget {
         }
     }
 
+    static func assetName(_ icon: String?) -> String? {
+        guard let icon, icon.hasPrefix("asset:") else { return nil }
+        return String(icon.dropFirst("asset:".count))
+    }
+
     // MARK: Lock Screen
 
     func lockScreenView(
         attributes: AlarmAttributes<NeverMetadata>,
         state: AlarmPresentationState
     ) -> some View {
-        VStack(spacing: 12) {
-            HStack {
-                alarmTitle(attributes: attributes, state: state)
-                Spacer()
+        HStack(spacing: 12) {
+            // Dog Walk Alarm: an `icon` of "asset:<name>" is a picture from
+            // the widget's asset catalog (the dog), not an SF Symbol.
+            if let asset = Self.assetName(attributes.metadata?.icon) {
+                Image(asset)
+                    .resizable()
+                    .interpolation(.none)
+                    .scaledToFit()
+                    .frame(width: 72, height: 72)
             }
-            bottomView(attributes: attributes, state: state)
+            VStack(spacing: 12) {
+                HStack {
+                    alarmTitle(attributes: attributes, state: state)
+                    Spacer()
+                }
+                bottomView(attributes: attributes, state: state)
+            }
         }
         .padding(12)
     }
@@ -151,7 +167,8 @@ struct AlarmkitLiveActivity: Widget {
         let metadata = attributes.metadata
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 4) {
-                if let icon = metadata?.icon, !icon.isEmpty {
+                if let icon = metadata?.icon, !icon.isEmpty,
+                   Self.assetName(icon) == nil {
                     Image(systemName: icon)
                         .foregroundStyle(attributes.tintColor)
                 }

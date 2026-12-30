@@ -51,6 +51,7 @@ abstract class FlutterAlarmkitPlatform extends PlatformInterface {
     String? soundPath,
     Map<String, dynamic>? uiConfig,
     Map<String, dynamic>? metadata,
+    int? snoozeSeconds,
   }) {
     throw UnimplementedError(
       'scheduleOneShotAlarm() has not been implemented.',

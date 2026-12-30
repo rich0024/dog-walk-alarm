@@ -245,6 +245,9 @@ public class AlarmkitPluginImpl: NSObject, FlutterPlugin {
   private static let defaultCountdownStopButton = ButtonConfig(
     text: "Done", textColor: .white, systemImageName: "stop.circle", tintColor: .red
   )
+  private static let defaultSnoozeButton = ButtonConfig(
+    text: "Snooze", textColor: .white, systemImageName: "zzz", tintColor: .blue
+  )
   private static let defaultPauseButton = ButtonConfig(
     text: "Pause", textColor: .white, systemImageName: "pause.circle", tintColor: .orange
   )
@@ -631,10 +634,32 @@ public class AlarmkitPluginImpl: NSObject, FlutterPlugin {
     let tintColor = parseTintColor(from: args)
     let id = UUID()
 
-    let alertContent = makeAlert(title: label, stop: stopConfig)
-    let presentation = AlarmPresentation(alert: alertContent)
+    // Optional snooze: a secondary button that counts down `snoozeSeconds`
+    // and then alerts again, shown in the Live Activity meanwhile.
+    let snoozeSeconds = (args["snoozeSeconds"] as? Int) ?? 0
+    let snoozes = snoozeSeconds > 0
+    let snoozeConfig = parseButtonConfig(
+      from: uiConfigDict?["repeatButton"] as? [String: Any],
+      defaults: AlarmkitPluginImpl.defaultSnoozeButton
+    )
+    let alertContent = makeAlert(
+      title: label,
+      stop: stopConfig,
+      secondaryButton: snoozes ? snoozeConfig.toAlarmButton() : nil,
+      secondaryButtonBehavior: snoozes ? .countdown : nil
+    )
+    let presentation = snoozes
+      ? AlarmPresentation(
+          alert: alertContent,
+          countdown: AlarmPresentation.Countdown(
+            title: LocalizedStringResource(
+              stringLiteral: uiConfigDict?["countdownTitle"] as? String ?? label)
+          )
+        )
+      : AlarmPresentation(alert: alertContent)
 
-    let metadata = makeMetadata(from: args, stop: stopConfig)
+    let metadata = makeMetadata(
+      from: args, stop: stopConfig, repeatButton: snoozes ? snoozeConfig : nil)
     let attributes = AlarmAttributes<NeverMetadata>(
       presentation: presentation,
       metadata: metadata,
@@ -643,6 +668,9 @@ public class AlarmkitPluginImpl: NSObject, FlutterPlugin {
 
     let soundPath = parseSoundPath(from: args)
     let alarmConfiguration = AlarmManager.AlarmConfiguration<NeverMetadata>(
+      countdownDuration: snoozes
+        ? Alarm.CountdownDuration(preAlert: nil, postAlert: TimeInterval(snoozeSeconds))
+        : nil,
       schedule: .fixed(date),
       attributes: attributes,
       sound: resolveSoundAsset(soundPath)

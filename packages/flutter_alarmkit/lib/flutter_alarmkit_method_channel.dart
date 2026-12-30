@@ -65,6 +65,7 @@ class MethodChannelFlutterAlarmkit extends FlutterAlarmkitPlatform {
     String? soundPath,
     Map<String, dynamic>? uiConfig,
     Map<String, dynamic>? metadata,
+    int? snoozeSeconds,
   }) async {
     try {
       final args = {
@@ -74,6 +75,8 @@ class MethodChannelFlutterAlarmkit extends FlutterAlarmkitPlatform {
         if (soundPath != null) 'soundPath': soundPath,
         if (uiConfig != null) 'uiConfig': uiConfig,
         if (metadata != null) 'metadata': metadata,
+        if (snoozeSeconds != null && snoozeSeconds > 0)
+          'snoozeSeconds': snoozeSeconds,
       };
 
       final alarmId = await methodChannel.invokeMethod<String>(

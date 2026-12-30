@@ -1,3 +1,6 @@
+## 0.5.0+dogwalk.1 (vendored in Dog Walk Alarm)
+* `scheduleOneShotAlarm` takes `snoozeSeconds`: a Snooze button on the alert that counts down and alerts again, with a countdown Live Activity.
+
 ## 0.5.0
 * **Breaking (setup):** remove the App Group requirement, which failed code signing for every team but one (#21). After upgrading, quit Xcode and re-run `dart run flutter_alarmkit:setup`: it updates the widget template and removes `group.flutter-alarmkit` from your entitlements.
 * Button tints and the stop button now reach the widget through the alarm's metadata; `getAlarms()` data moves to the app's own `UserDefaults` (migrated automatically).
