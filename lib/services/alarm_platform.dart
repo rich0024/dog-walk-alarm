@@ -124,17 +124,14 @@ class AndroidAlarmPlatform implements AlarmPlatform {
 }
 
 /// iOS 26+: AlarmKit, which rings through Do Not Disturb and when the app
-/// was closed. iOS draws the ringing screen itself (title, tint, buttons, no
-/// pictures), so the dog shows in the Live Activity while snoozed.
+/// was closed. iOS draws its alarm screen itself (title, tint and buttons,
+/// no pictures), so it only gets a "Wake up" button that opens the app on
+/// its own ringing screen: the dog, Snooze and the walk, as on Android.
 ///
-/// Each alarm is armed as a chain:
-///
-/// * the first ring has a Snooze button while snoozes are left. Snoozing
-///   counts down `snoozeMinutes` on the lock screen (with the dog) and rings
-///   again;
-/// * once the snoozes are used up, [followUps] rings every [followUpGap]
-///   follow whatever the lock screen does. Only the walk (which cancels the
-///   chain) stops them for good.
+/// iOS always adds a Stop button too. Each alarm is armed with [followUps]
+/// more rings every [followUpGap], so Stop only buys a short break; the walk
+/// cancels the rest. A snooze from the app is armed as a countdown, so the
+/// lock screen shows the dog and the time left.
 ///
 /// While the app is open on the ringing screen it plays the tone itself and
 /// keeps a guard alarm [guardLead] ahead, renewed every [guardEvery]. If the
@@ -198,68 +195,70 @@ class IosAlarmPlatform implements AlarmPlatform {
   @override
   Future<bool> requestPermissions() => _kit.requestAuthorization();
 
+  static const _wakeUp = kit.AlarmButtonConfig(
+    text: 'Wake up',
+    icon: 'pawprint.fill',
+    textColor: '#FFFFFF',
+  );
+
+  kit.AlarmMetadata get _dog => kit.AlarmMetadata(
+        icon: 'asset:widget_dog_${Breed.current.value.name.toLowerCase()}',
+        subtitle: '${Breed.called(capital: true)} is waiting for a walk',
+      );
+
+  Future<String> _ring(AlarmConfig alarm, DateTime t, String label) =>
+      _kit.scheduleOneShotAlarm(
+        timestamp: t.millisecondsSinceEpoch.toDouble(),
+        label: label,
+        tintColor: '#D9824F',
+        soundPath: alarm.sound.iosAsset,
+        metadata: _dog,
+        openAppButton: _wakeUp,
+      );
+
   @override
   Future<void> arm(AlarmConfig alarm, DateTime at,
       {int snoozesLeft = maxSnoozes}) async {
     await _cancel(alarm.id);
     final dog = Breed.called();
-    final snooze = Duration(minutes: alarm.snoozeMinutes);
-    final picture = kit.AlarmMetadata(
-      icon: 'asset:widget_dog_${Breed.current.value.name.toLowerCase()}',
-      subtitle: '${Breed.called(capital: true)} is waiting for a walk',
-    );
     final ids = <String>[];
     final times = <DateTime>[];
-    Future<void> ring(DateTime t, String label, {int snoozeSeconds = 0}) async {
-      ids.add(await _kit.scheduleOneShotAlarm(
-        timestamp: t.millisecondsSinceEpoch.toDouble(),
-        label: label,
+    final untilRing = at.difference(DateTime.now());
+    if (snoozesLeft < maxSnoozes && untilRing > Duration.zero) {
+      // A snooze: count down on the lock screen with the dog.
+      ids.add(await _kit.setCountdownAlarm(
+        countdownDurationInSeconds: untilRing.inSeconds.clamp(1, 1 << 30),
+        repeatDurationInSeconds: 0,
+        label: 'Time to walk $dog!',
         tintColor: '#D9824F',
         soundPath: alarm.sound.iosAsset,
-        metadata: picture,
-        snoozeSeconds: snoozeSeconds,
-        uiConfig: const kit.AlarmUIConfig(
-          repeatButton: kit.AlarmButtonConfig(text: 'Snooze', icon: 'zzz'),
-          countdownTitle: 'Snoozing',
-        ),
+        metadata: _dog,
+        openAppButton: _wakeUp,
+        noPause: true,
+        uiConfig: const kit.AlarmUIConfig(countdownTitle: 'Snoozing'),
       ));
-      times.add(t);
+    } else {
+      ids.add(await _ring(alarm, at, 'Time to walk $dog!'));
     }
-
-    await ring(
-      at,
-      snoozesLeft > 0 ? 'Walk $dog! ($snoozesLeft snoozes left)' : 'Walk $dog!',
-      snoozeSeconds: snoozesLeft > 0 ? snooze.inSeconds : 0,
-    );
-    // Follow-ups start once every snooze would have run out, half a minute
-    // after the last snoozed ring so the two don't overlap.
-    final from = snoozesLeft > 0
-        ? at.add(snooze * snoozesLeft + const Duration(seconds: 30))
-        : at;
-    for (var i = snoozesLeft > 0 ? 0 : 1; i <= followUps; i++) {
-      await ring(from.add(followUpGap * i), 'No snoozes left. Walk $dog!');
+    times.add(at);
+    for (var i = 1; i <= followUps; i++) {
+      final t = at.add(followUpGap * i);
+      ids.add(await _ring(alarm, t, 'Still time to walk $dog!'));
+      times.add(t);
     }
     _chains[alarm.id] = _Chain(
       ids: ids,
       times: times,
-      snoozeRings: snoozesLeft,
+      snoozeRings: 0,
       snoozesBefore: maxSnoozes - snoozesLeft,
       sound: alarm.sound.iosAsset,
-      snoozeMinutes: alarm.snoozeMinutes,
     );
     await _save();
   }
 
+  /// Snoozes only happen in the app; the lock screen has none.
   @override
-  int snoozesTakenOutside(int alarmId, DateTime now) {
-    final c = _chains[alarmId];
-    if (c == null || c.times.isEmpty || c.snoozeMinutes == 0) return 0;
-    // Each snooze on the lock screen lasts snoozeMinutes, so the time since
-    // the first ring says how many could have been used.
-    final passed = now.difference(c.times.first).inSeconds ~/
-        (c.snoozeMinutes * 60);
-    return c.snoozesBefore + passed.clamp(0, c.snoozeRings);
-  }
+  int snoozesTakenOutside(int alarmId, DateTime now) => 0;
 
   Future<void> _kill(String id) async {
     try {
