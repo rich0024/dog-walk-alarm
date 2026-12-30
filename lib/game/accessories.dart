@@ -244,8 +244,11 @@ Future<Image> dogImage(String rel,
   // Two widgets can ask for the same dog at once (the menu card and the
   // picker). Build it once: adding a second copy to the cache disposes
   // the first while it is still on screen.
-  return _building[key] ??= _combine(key, base, overs)
-      .whenComplete(() => _building.remove(key));
+  // The braces matter: whenComplete waits for a future its callback
+  // returns, and remove() returns this very one, so it would never finish.
+  return _building[key] ??= _combine(key, base, overs).whenComplete(() {
+    _building.remove(key);
+  });
 }
 
 final _building = <String, Future<Image>>{};

@@ -10,7 +10,9 @@ enum Breed {
   golden('Golden retriever', 'Sunny and feathery'),
   corgi('Corgi', 'Big ears, short legs'),
   blackLab('Black lab', 'Glossy and loyal'),
-  dachshund('Dachshund', 'Long and low');
+  dachshund('Dachshund', 'Long and low'),
+  shibaInu('Shiba inu', 'Foxy face, curly tail'),
+  yorkie('Yorkie', 'Tiny, fluffy and brave');
 
   const Breed(this.label, this.blurb);
 
