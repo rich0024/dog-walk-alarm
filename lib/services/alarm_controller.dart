@@ -78,6 +78,7 @@ class AlarmController extends ChangeNotifier {
     _session = await store.loadSession();
     _platformSub = platform.changes.listen((_) => refresh());
     await refresh();
+    await _serial(_sweep);
   }
 
   @override
@@ -229,12 +230,23 @@ class AlarmController extends ChangeNotifier {
   }
 
   Future<void> _finishSession(int alarmId) async {
+    // The platform forgets the ring before cancelling it, so the ringing
+    // screen can't hand it back to the app meanwhile. The session goes last,
+    // so a kill mid-way restarts nothing that was already moved on.
     await platform.disarm(alarmId);
     final alarm = _byId(alarmId);
     if (alarm != null) await _advance(alarm, _now());
     _session = null;
     await store.saveSession(null);
+    await _sweep();
   }
+
+  /// Drop platform rings that belong to no armed or ringing alarm.
+  Future<void> _sweep() => platform.sweep({
+        for (final a in _alarms)
+          if ((a.enabled && a.armedFor != null) || _session?.alarmId == a.id)
+            a.id,
+      });
 
   /// Move [alarm] past a ring: next repeat day, or off if it was one-time.
   Future<void> _advance(AlarmConfig alarm, DateTime now) async {

@@ -39,6 +39,9 @@ abstract interface class AlarmPlatform {
   /// system alert, and the app plays the tone itself.
   Future<void> handOverToApp(int alarmId);
 
+  /// Cancel anything armed at the platform level for alarms not in [keep].
+  Future<void> sweep(Set<int> keep);
+
   /// The app is not showing a ringing alarm any more (snoozed, walked off).
   Future<void> appLeft();
 
@@ -116,6 +119,9 @@ class AndroidAlarmPlatform implements AlarmPlatform {
   Future<void> appLeft() async {}
 
   @override
+  Future<void> sweep(Set<int> keep) async {}
+
+  @override
   bool get appPlaysTone => false;
 
   @override
@@ -137,8 +143,9 @@ class AndroidAlarmPlatform implements AlarmPlatform {
 /// keeps a guard alarm [guardLead] ahead, renewed every [guardEvery]. If the
 /// app is swiped away or left mid-ring, the guard rings within seconds.
 class IosAlarmPlatform implements AlarmPlatform {
-  IosAlarmPlatform([SharedPreferencesAsync? prefs])
-      : _prefs = prefs ?? SharedPreferencesAsync();
+  IosAlarmPlatform([SharedPreferencesAsync? prefs, kit.FlutterAlarmkit? alarmkit])
+      : _prefs = prefs ?? SharedPreferencesAsync(),
+        _kit = alarmkit ?? kit.FlutterAlarmkit();
 
   /// Rings after the first: every [quickGap] for [quickFor], so swiping
   /// iOS's alarm screen away only buys that long, then every [followUpGap]
@@ -158,7 +165,12 @@ class IosAlarmPlatform implements AlarmPlatform {
   static const _legacyKey = 'alarmkit.ids.v1';
 
   final SharedPreferencesAsync _prefs;
-  final _kit = kit.FlutterAlarmkit();
+  final kit.FlutterAlarmkit _kit;
+
+  /// Bumped whenever the guard is stopped, so a renewal that was already on
+  /// its way cancels what it scheduled instead of leaving a stray ring.
+  int _guardGen = 0;
+  Future<void> _handing = Future.value();
 
   /// App alarm id -> the chain armed for it.
   Map<int, _Chain> _chains = {};
@@ -308,13 +320,45 @@ class IosAlarmPlatform implements AlarmPlatform {
 
   @override
   Future<void> disarm(int alarmId) async {
-    if (_guardFor == alarmId) await _stopGuard();
-    await _cancel(alarmId);
+    // Forget the chain first, before any await, so nothing can restart the
+    // guard for it while the rings are being cancelled.
+    final c = _chains.remove(alarmId);
+    await _stopGuard();
+    for (final id in c?.ids ?? const <String>[]) {
+      await _kill(id);
+    }
+    await _save();
+  }
+
+  /// Cancels every AlarmKit alarm of this app that belongs to no chain
+  /// still armed (e.g. rings left over from a walk finished just before the
+  /// app was killed). Chains of alarms not in [keep] are dropped too.
+  @override
+  Future<void> sweep(Set<int> keep) async {
+    for (final id in [..._chains.keys]) {
+      if (!keep.contains(id)) {
+        for (final ring in _chains.remove(id)!.ids) {
+          await _kill(ring);
+        }
+      }
+    }
+    final known = {for (final c in _chains.values) ...c.ids, ?_guardId};
+    for (final a in await _kit.getAlarms()) {
+      if (!known.contains(a.id)) await _kill(a.id);
+    }
     await _save();
   }
 
   @override
-  Future<void> handOverToApp(int alarmId) async {
+  Future<void> handOverToApp(int alarmId) {
+    // One at a time: two overlapping calls would each start a guard.
+    final next = _handing.then((_) => _handOver(alarmId));
+    _handing = next.catchError((_) {});
+    return next;
+  }
+
+  Future<void> _handOver(int alarmId) async {
+    if (!_chains.containsKey(alarmId)) return; // disarmed meanwhile
     final mine = {...?_chains[alarmId]?.ids, ?_guardId};
     for (final a in await _kit.getAlarms()) {
       if (mine.contains(a.id) && a.state == kit.AlarmState.alerting) {
@@ -354,9 +398,10 @@ class IosAlarmPlatform implements AlarmPlatform {
     final alarmId = _guardFor;
     if (alarmId == null || _renewing) return;
     _renewing = true;
+    final gen = _guardGen;
     try {
       final old = _guardId;
-      _guardId = await _kit.scheduleOneShotAlarm(
+      final fresh = await _kit.scheduleOneShotAlarm(
         timestamp:
             DateTime.now().add(guardLead).millisecondsSinceEpoch.toDouble(),
         label: _title(again: true),
@@ -368,6 +413,12 @@ class IosAlarmPlatform implements AlarmPlatform {
           _ => null,
         },
       );
+      if (gen != _guardGen || _guardFor != alarmId) {
+        // Stopped while scheduling: this ring must not stay.
+        await _kill(fresh);
+        return;
+      }
+      _guardId = fresh;
       if (old != null) await _kill(old);
     } catch (e) {
       // Not authorized or AlarmKit refused; the chain still rings.
@@ -378,6 +429,7 @@ class IosAlarmPlatform implements AlarmPlatform {
   }
 
   Future<void> _stopGuard() async {
+    _guardGen++;
     _guardTimer?.cancel();
     _guardTimer = null;
     await _alertSub?.cancel();
@@ -465,6 +517,9 @@ class PreviewAlarmPlatform implements AlarmPlatform {
 
   @override
   Future<void> appLeft() async {}
+
+  @override
+  Future<void> sweep(Set<int> keep) async {}
 
   @override
   bool get appPlaysTone => true;
