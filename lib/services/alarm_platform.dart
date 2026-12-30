@@ -39,8 +39,7 @@ abstract interface class AlarmPlatform {
   /// system alert, and the app plays the tone itself.
   Future<void> handOverToApp(int alarmId);
 
-  /// The app stopped showing the ringing alarm (closed, left, or a different
-  /// screen). On iOS the guard alarm is left to ring.
+  /// The app is not showing a ringing alarm any more (snoozed, walked off).
   Future<void> appLeft();
 
   /// Whether the app should play the alarm tone itself while it is open.
@@ -128,9 +127,10 @@ class AndroidAlarmPlatform implements AlarmPlatform {
 /// no pictures), so it only gets a "Wake up" button that opens the app on
 /// its own ringing screen: the dog, Snooze and the walk, as on Android.
 ///
-/// iOS always adds a Stop button too. Each alarm is armed with [followUps]
-/// more rings every [followUpGap], so Stop only buys a short break; the walk
-/// cancels the rest. A snooze from the app is armed as a countdown, so the
+/// iOS always adds a Stop button too, and swiping its screen away stops the
+/// ring. Each alarm is armed with more rings ([followUpOffsets]: every 30 s
+/// for 10 minutes, then every 2 minutes), so that only buys a short break;
+/// the walk cancels the rest. A snooze from the app is armed as a countdown, so the
 /// lock screen shows the dog and the time left.
 ///
 /// While the app is open on the ringing screen it plays the tone itself and
@@ -140,10 +140,20 @@ class IosAlarmPlatform implements AlarmPlatform {
   IosAlarmPlatform([SharedPreferencesAsync? prefs])
       : _prefs = prefs ?? SharedPreferencesAsync();
 
-  static const followUps = 15;
+  /// Rings after the first: every [quickGap] for [quickFor], so swiping
+  /// iOS's alarm screen away only buys that long, then every [followUpGap]
+  /// until [chainFor] after the first ring.
+  static const quickGap = Duration(seconds: 30);
+  static const quickFor = Duration(minutes: 10);
   static const followUpGap = Duration(minutes: 2);
-  static const guardLead = Duration(seconds: 20);
-  static const guardEvery = Duration(seconds: 5);
+  static const chainFor = Duration(minutes: 30);
+
+  static List<Duration> get followUpOffsets => [
+        for (var t = quickGap; t <= quickFor; t += quickGap) t,
+        for (var t = quickFor + followUpGap; t <= chainFor; t += followUpGap) t,
+      ];
+  static const guardLead = Duration(seconds: 10);
+  static const guardEvery = Duration(seconds: 3);
   static const _key = 'alarmkit.chains.v2';
   static const _legacyKey = 'alarmkit.ids.v1';
 
@@ -154,6 +164,7 @@ class IosAlarmPlatform implements AlarmPlatform {
   Map<int, _Chain> _chains = {};
 
   Timer? _guardTimer;
+  StreamSubscription<void>? _alertSub;
   int? _guardFor;
   String? _guardId;
 
@@ -252,10 +263,16 @@ class IosAlarmPlatform implements AlarmPlatform {
       ids.add(await _ring(alarm, at, _title(again: false)));
     }
     times.add(at);
-    for (var i = 1; i <= followUps; i++) {
-      final t = at.add(followUpGap * i);
-      ids.add(await _ring(alarm, t, _title(again: true)));
-      times.add(t);
+    for (final offset in followUpOffsets) {
+      final t = at.add(offset);
+      try {
+        ids.add(await _ring(alarm, t, _title(again: true)));
+        times.add(t);
+      } catch (e) {
+        // AlarmKit refused (a limit on alarms, say): keep what is armed.
+        debugPrint('[DogWalkAlarm] follow-up alarm failed: $e');
+        break;
+      }
     }
     _chains[alarm.id] = _Chain(
       ids: ids,
@@ -307,6 +324,18 @@ class IosAlarmPlatform implements AlarmPlatform {
     if (_guardFor != alarmId) {
       await _stopGuard();
       _guardFor = alarmId;
+      // While our ringing screen is up, a chain ring that comes due would
+      // show iOS's alarm screen over it: stop it as soon as it alerts.
+      _alertSub = _kit.alarmUpdates().listen((_) async {
+        final id = _guardFor;
+        if (id == null) return;
+        final mine = {...?_chains[id]?.ids, ?_guardId};
+        for (final a in await _kit.getAlarms()) {
+          if (mine.contains(a.id) && a.state == kit.AlarmState.alerting) {
+            await _kit.stopAlarm(alarmId: a.id);
+          }
+        }
+      });
       await _renewGuard();
       _guardTimer = Timer.periodic(guardEvery, (_) => _renewGuard());
     }
@@ -314,10 +343,9 @@ class IosAlarmPlatform implements AlarmPlatform {
 
   @override
   Future<void> appLeft() async {
-    // Stop pushing the guard forward so it rings, but keep it armed.
-    _guardTimer?.cancel();
-    _guardTimer = null;
-    _guardFor = null;
+    // Only called once the alarm is no longer ringing in the app (a ringing
+    // alarm keeps playing in the background), so the guard can go.
+    await _stopGuard();
   }
 
   bool _renewing = false;
@@ -341,8 +369,9 @@ class IosAlarmPlatform implements AlarmPlatform {
         },
       );
       if (old != null) await _kill(old);
-    } catch (_) {
+    } catch (e) {
       // Not authorized or AlarmKit refused; the chain still rings.
+      debugPrint('[DogWalkAlarm] guard alarm failed: $e');
     } finally {
       _renewing = false;
     }
@@ -351,6 +380,8 @@ class IosAlarmPlatform implements AlarmPlatform {
   Future<void> _stopGuard() async {
     _guardTimer?.cancel();
     _guardTimer = null;
+    await _alertSub?.cancel();
+    _alertSub = null;
     _guardFor = null;
     final id = _guardId;
     _guardId = null;

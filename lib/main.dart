@@ -1,4 +1,4 @@
-import 'package:audioplayers/audioplayers.dart';
+import 'package:flame_audio/flame_audio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -24,6 +24,9 @@ Future<void> main() async {
       respectSilence: false,
       focus: AudioContextConfigFocus.mixWithOthers,
     ).build());
+    // The app may play audio in the background (a ringing alarm keeps
+    // sounding after the app is left), so walk music pauses with the app.
+    FlameAudio.bgm.initialize();
   }
 
   final controller = AlarmController(

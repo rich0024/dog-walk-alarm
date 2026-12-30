@@ -67,12 +67,14 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     _syncTone();
   }
 
-  /// Ring inside the app when the platform leaves that to us.
+  /// Ring inside the app when the platform leaves that to us. On iOS the
+  /// tone keeps playing when the app is left (background audio), so leaving
+  /// never silences a ringing alarm.
   void _syncTone() {
     final c = _c;
     final alarm = c.ringingAlarm;
-    if (_foreground && c.phase == RingPhase.ringing && alarm != null) {
-      c.handOverToApp();
+    if (c.phase == RingPhase.ringing && alarm != null) {
+      if (_foreground) c.handOverToApp();
       if (c.platform.appPlaysTone) _tone.play(alarm.sound);
     } else {
       _tone.stop();
