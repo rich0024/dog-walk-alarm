@@ -10,10 +10,12 @@ import 'game/breeds.dart';
 import 'services/alarm_controller.dart';
 import 'services/alarm_platform.dart';
 import 'services/alarm_store.dart';
+import 'services/ring_log.dart';
 import 'services/home_screen_widget.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  RingLog.add('app launched');
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 

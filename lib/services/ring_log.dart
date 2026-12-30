@@ -5,9 +5,9 @@ import 'package:flutter/foundation.dart';
 /// TEMPORARY test log of the alarm's life (ring, open, walk, win, sound).
 /// Written on iOS to Documents/ring_log.txt in the app's container, read
 /// from the Mac with `xcrun devicectl device copy from`. Turn off with
-/// [enabled] (or drop this commit) before a TestFlight build.
+/// [enabled] on only for a test build; it must be off in TestFlight builds.
 class RingLog {
-  static const enabled = true;
+  static const enabled = false;
 
   static File? _file;
 
@@ -17,10 +17,12 @@ class RingLog {
     debugPrint('[RingLog] $line');
     if (kIsWeb || !Platform.isIOS) return;
     try {
-      _file ??= File('${Platform.environment['HOME']}/Documents/ring_log.txt');
+      // The app's tmp folder sits in its container, next to Documents.
+      _file ??= File('${Directory.systemTemp.parent.path}/Documents/ring_log.txt');
       _file!.writeAsStringSync('$line\n', mode: FileMode.append, flush: true);
-    } catch (_) {
+    } catch (e) {
       // Logging must never break the alarm.
+      debugPrint('[RingLog] could not write: $e');
     }
   }
 }
