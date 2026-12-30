@@ -50,11 +50,21 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _tick = Timer.periodic(const Duration(seconds: 2), (_) => _c.refresh());
+    // Follow the controller directly too, not only through rebuilds: the
+    // win happens on the walk screen pushed above this one, and the tone
+    // must stop then even if this screen doesn't rebuild.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _listening = _c..addListener(_syncTone);
+    });
   }
+
+  AlarmController? _listening;
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _listening?.removeListener(_syncTone);
     _tick?.cancel();
     _tone.stop();
     super.dispose();
