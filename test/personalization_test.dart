@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:dog_walk_alarm/game/accessories.dart';
@@ -9,6 +10,48 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  test('every dog has all its art, in the app and in the widgets', () {
+    final bundled = File('pubspec.yaml').readAsLinesSync().toSet();
+    final missing = <String>[];
+    void need(String path, {bool asset = true}) {
+      final dir = path.substring(0, path.lastIndexOf('/') + 1);
+      if (!File(path).existsSync()) missing.add(path);
+      if (asset && !bundled.contains('    - $dir')) missing.add('pubspec $dir');
+    }
+
+    for (final b in Breed.values) {
+      for (final rel in Breed.art) {
+        need('assets/images/${b.image(rel, null)}');
+        for (final i in Item.values) {
+          final o = i.overlay(rel, b, Scene.pineLake);
+          if (o != null) need('assets/images/$o');
+        }
+      }
+      for (final s in Scene.values) {
+        need('assets/images/${b == Breed.bichon ? '' : 'dogs/${b.name}/'}'
+            'scenes/${s.name}.jpg');
+      }
+      final pic = 'widget_dog_${b.name.toLowerCase()}';
+      need('android/app/src/main/res/drawable/$pic.png', asset: false);
+      for (final w in ['AlarmkitWidget', 'NextAlarmWidget']) {
+        need('ios/$w/Assets.xcassets/$pic.imageset/$pic.png', asset: false);
+      }
+    }
+    expect(missing, isEmpty);
+  });
+
+  testWidgets('a dressed dog loads the first time it is asked for',
+      (tester) async {
+    for (final b in [Breed.bichon, Breed.shibaInu, Breed.yorkie]) {
+      final img = await tester.runAsync(() => dogImage('anim/walk.png',
+              breed: b,
+              wear: {Slot.head: Item.sunHat, Slot.toy: Item.teddy},
+              scene: Scene.pineLake)
+          .timeout(const Duration(seconds: 5)));
+      expect(img?.width, 2048);
+    }
+  });
+
   test('the shop trades stars for items once', () async {
     SharedPreferences.setMockInitialValues({});
     Wardrobe.reset(balance: 7);

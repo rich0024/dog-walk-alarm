@@ -117,7 +117,9 @@
 				dogs/widget_dog_dachshund.png,
 				dogs/widget_dog_golden.png,
 				dogs/widget_dog_pomsky.png,
+				dogs/widget_dog_shibainu.png,
 				dogs/widget_dog_villagedog.png,
+				dogs/widget_dog_yorkie.png,
 			);
 			target = 221D2E916DD0230CA3DDA0E6 /* NextAlarmWidgetExtension */;
 		};
